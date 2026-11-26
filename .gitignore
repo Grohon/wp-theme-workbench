@@ -1,0 +1,36 @@
+# dependencies
+node_modules/
+.pnpm-store/
+
+# next.js / build output
+.next/
+out/
+build/
+dist/
+*.tsbuildinfo
+
+# environment / secrets
+.env
+.env.local
+.env.*.local
+!.env.example
+
+# supabase local
+supabase/.branches/
+supabase/.temp/
+supabase/seed.sql.local
+
+# testing
+coverage/
+playwright-report/
+test-results/
+.vitest/
+
+# editors / os
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# logs
+*.log
