@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
+  contrastRatio,
+  evaluateContrast,
+  suggestAccessibleForeground,
   consensusName,
   descriptiveName,
   extractColorObservations,
@@ -99,5 +102,25 @@ describe("extraction", () => {
 
     const gradient = observations.filter((item) => item.sourceKind === "gradient");
     expect(gradient.length).toBe(2);
+  });
+});
+
+describe("WCAG contrast", () => {
+  it("matches known contrast ratios", () => {
+    expect(contrastRatio("#000000", "#FFFFFF")).toBeCloseTo(21, 1);
+    expect(contrastRatio("#FF0000", "#FFFFFF")).toBeCloseTo(4, 0);
+  });
+
+  it("applies AA and AAA thresholds", () => {
+    const result = evaluateContrast("#767676", "#FFFFFF")!;
+    expect(result.aaNormal).toBe(true);
+    expect(result.aaaNormal).toBe(false);
+    expect(result.aaLarge).toBe(true);
+  });
+
+  it("suggests an accessible foreground without changing identity inputs", () => {
+    const suggestion = suggestAccessibleForeground("#FFFFFF", 7, "#777777")!;
+    expect(contrastRatio(suggestion, "#FFFFFF")).toBeGreaterThanOrEqual(7);
+    expect(suggestion).toMatch(/^#[0-9A-F]{6}$/);
   });
 });

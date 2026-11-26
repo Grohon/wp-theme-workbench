@@ -32,6 +32,36 @@ export function hexToOklch(input: string): Oklch | null {
   return { l: lightness, c: chroma, h: hue };
 }
 
+function linearToSrgb(channel: number): number {
+  const value = channel <= 0.0031308 ? 12.92 * channel : 1.055 * Math.pow(channel, 1 / 2.4) - 0.055;
+  return Math.max(0, Math.min(1, value));
+}
+
+export function oklchToHex({ l, c, h }: Oklch): string {
+  const hue = (h * Math.PI) / 180;
+  const a = c * Math.cos(hue);
+  const b = c * Math.sin(hue);
+
+  const lPrime = l + 0.3963377774 * a + 0.2158037573 * b;
+  const mPrime = l - 0.1055613458 * a - 0.0638541728 * b;
+  const sPrime = l - 0.0894841775 * a - 1.291485548 * b;
+
+  const lCube = lPrime ** 3;
+  const mCube = mPrime ** 3;
+  const sCube = sPrime ** 3;
+
+  const r = 4.0767416621 * lCube - 3.3077115913 * mCube + 0.2309699292 * sCube;
+  const g = -1.2684380046 * lCube + 2.6097574011 * mCube - 0.3413193965 * sCube;
+  const blue = -0.0041960863 * lCube - 0.7034186147 * mCube + 1.707614701 * sCube;
+
+  const bytes = [r, g, blue].map((channel) =>
+    Math.round(linearToSrgb(channel) * 255)
+      .toString(16)
+      .padStart(2, "0"),
+  );
+  return `#${bytes.join("").toUpperCase()}`;
+}
+
 export function perceptualDistance(a: Oklch, b: Oklch): number {
   const hueDelta = Math.min(Math.abs(a.h - b.h), 360 - Math.abs(a.h - b.h));
   return Math.hypot(a.l - b.l, a.c - b.c, (hueDelta / 180) * 0.5);
