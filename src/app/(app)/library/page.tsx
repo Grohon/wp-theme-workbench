@@ -1,5 +1,8 @@
-import { PagePlaceholder } from "@/components/app/page-placeholder";
+import type { Metadata } from "next";
+import { LibraryBrowser } from "@/components/library/library-browser";
+
+export const metadata: Metadata = { title: "Color Library" };
 
 export default function LibraryPage() {
-  return <PagePlaceholder title="Color Library" description="Canonical colors shared across the application." />;
+  return <LibraryBrowser />;
 }

@@ -1,7 +1,9 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import type { ThemeDocument } from "@/lib/domain/theme-json";
 import { createClient } from "@/lib/supabase/server";
 import { createServiceClient } from "@/lib/supabase/service";
+import { syncProjectObservations } from "@/lib/server/learning";
 
 const saveSchema = z.object({
   baseRevisionId: z.string().uuid().nullable(),
@@ -76,6 +78,8 @@ export async function PUT(request: Request, ctx: { params: Promise<{ id: string 
   if (updateError) {
     return NextResponse.json({ error: updateError.message }, { status: 500 });
   }
+
+  await syncProjectObservations(id, parsed.data.document as ThemeDocument);
 
   return NextResponse.json({ revisionId: revision.id, updatedAt });
 }

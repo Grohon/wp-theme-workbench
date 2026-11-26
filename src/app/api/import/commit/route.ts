@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
+import type { ThemeDocument } from "@/lib/domain/theme-json";
+import { syncProjectObservations } from "@/lib/server/learning";
 import { createClient } from "@/lib/supabase/server";
 import { createServiceClient } from "@/lib/supabase/service";
 
@@ -75,6 +77,7 @@ export async function POST(request: Request) {
     if (revision) {
       await service.from("projects").update({ head_revision_id: revision.id }).eq("id", project.id);
     }
+    await syncProjectObservations(project.id, input.document as ThemeDocument);
 
     revalidatePath("/projects");
     revalidatePath("/dashboard");
@@ -125,6 +128,8 @@ export async function POST(request: Request) {
   if (updateError) {
     return NextResponse.json({ error: updateError.message }, { status: 500 });
   }
+
+  await syncProjectObservations(input.projectId, input.document as ThemeDocument);
 
   revalidatePath("/projects");
   revalidatePath(`/projects/${input.projectId}`);

@@ -1,5 +1,8 @@
-import { PagePlaceholder } from "@/components/app/page-placeholder";
+import type { Metadata } from "next";
+import { IdentifyForm } from "@/components/library/identify-form";
 
-export default function IdentifyColorPage() {
-  return <PagePlaceholder title="Identify a color" description="Name a HEX value using canonical, learned, or generated names." />;
+export const metadata: Metadata = { title: "Identify a color" };
+
+export default function IdentifyPage() {
+  return <IdentifyForm />;
 }

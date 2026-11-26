@@ -2,6 +2,8 @@
 
 import { revalidatePath } from "next/cache";
 import { requireUser } from "@/lib/auth";
+import type { ThemeDocument } from "@/lib/domain/theme-json";
+import { removeProjectObservations, syncProjectObservations } from "@/lib/server/learning";
 import { createClient } from "@/lib/supabase/server";
 import { createServiceClient } from "@/lib/supabase/service";
 
@@ -73,6 +75,7 @@ export async function createProject(formData: FormData): Promise<void> {
   if (error) throw new Error(error.message);
 
   await createInitialRevision(project.id, document, user.id);
+  await syncProjectObservations(project.id, document as ThemeDocument);
   revalidatePath("/projects");
   revalidatePath("/dashboard");
 }
@@ -103,6 +106,7 @@ export async function deleteProject(formData: FormData): Promise<void> {
     .update({ deleted_at: new Date().toISOString(), updated_by: user.id })
     .eq("id", projectId);
   if (error) throw new Error(error.message);
+  await removeProjectObservations(projectId);
   revalidatePath("/projects");
   revalidatePath("/dashboard");
 }
@@ -141,6 +145,7 @@ export async function duplicateProject(formData: FormData): Promise<void> {
   if (error) throw new Error(error.message);
 
   await createInitialRevision(copy.id, source.document, user.id);
+  await syncProjectObservations(copy.id, source.document as ThemeDocument);
   revalidatePath("/projects");
   revalidatePath("/dashboard");
 }

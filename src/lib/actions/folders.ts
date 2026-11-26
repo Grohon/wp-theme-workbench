@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { requireUser } from "@/lib/auth";
+import { removeProjectObservations } from "@/lib/server/learning";
 import { createClient } from "@/lib/supabase/server";
 import { createServiceClient } from "@/lib/supabase/service";
 
@@ -60,6 +61,11 @@ export async function deleteFolder(formData: FormData): Promise<void> {
       .is("deleted_at", null);
     if (error) throw new Error(error.message);
   } else {
+    const { data: projectRows } = await service
+      .from("projects")
+      .select("id")
+      .eq("folder_id", folderId);
+    for (const row of projectRows ?? []) await removeProjectObservations(row.id);
     const { error } = await service.from("projects").delete().eq("folder_id", folderId);
     if (error) throw new Error(error.message);
   }
