@@ -12,7 +12,7 @@
     "test:watch": "vitest",
     "test:e2e": "playwright test",
     "db:link": "supabase link",
-    "db:push": "supabase db push"
+    "db:push": "supabase db push --remote"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",

@@ -27,7 +27,7 @@ No Vercel-specific APIs. Deploys to any Node.js host.
    - Redirect URLs: `http://localhost:3000/**` (add production URL when deployed)
 5. Configure SMTP under Authentication -> SMTP Settings if invite emails must be delivered.
 6. Apply migrations (choose one):
-   - CLI: `npm run db:link -- --project-ref YOUR_REF` (prompts for DB password), then `npm run db:push`.
+   - CLI: `npm run db:link otshpsutktbrqvsyceud`, set `SUPABASE_ACCESS_TOKEN` and `SUPABASE_DB_PASSWORD` in `.env.local`, then `npm run db:push`. The script targets the linked hosted project with `--remote`.
    - SQL Editor: paste `supabase/migrations/*.sql` in filename order and run.
 7. Verify in Table Editor that tables exist and RLS is enabled. The `avatars` storage bucket is created by the migration.
 

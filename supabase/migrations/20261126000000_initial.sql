@@ -5,7 +5,7 @@ create extension if not exists pgcrypto with schema extensions;
 create extension if not exists pg_trgm with schema extensions;
 
 -- ---------------------------------------------------------------------------
--- Shared functions
+-- Trigger helper
 -- ---------------------------------------------------------------------------
 
 create or replace function public.set_updated_at()
@@ -17,96 +17,6 @@ begin
   return new;
 end;
 $$;
-
-create or replace function public.app_is_admin()
-returns boolean
-language sql
-stable
-security definer
-set search_path = ''
-as $$
-  select coalesce(
-    (select p.is_admin from public.profiles p where p.id = auth.uid()),
-    false
-  );
-$$;
-
-create or replace function public.folder_role(p_folder_id uuid, p_user_id uuid)
-returns text
-language sql
-stable
-security definer
-set search_path = ''
-as $$
-  select m.role
-  from public.folder_members m
-  where m.folder_id = p_folder_id
-    and m.user_id = p_user_id
-    and m.status = 'accepted'
-  limit 1;
-$$;
-
-create or replace function public.can_read_project(p_project_id uuid)
-returns boolean
-language sql
-stable
-security definer
-set search_path = ''
-as $$
-  select exists (
-    select 1
-    from public.projects p
-    where p.id = p_project_id
-      and p.deleted_at is null
-      and (
-        (p.folder_id is null and p.creator_id = auth.uid())
-        or (
-          p.folder_id is not null
-          and public.folder_role(p.folder_id, auth.uid()) in ('owner', 'editor', 'viewer')
-        )
-      )
-  );
-$$;
-
-create or replace function public.can_write_project(p_project_id uuid)
-returns boolean
-language sql
-stable
-security definer
-set search_path = ''
-as $$
-  select exists (
-    select 1
-    from public.projects p
-    where p.id = p_project_id
-      and p.deleted_at is null
-      and (
-        (p.folder_id is null and p.creator_id = auth.uid())
-        or (
-          p.folder_id is not null
-          and public.folder_role(p.folder_id, auth.uid()) in ('owner', 'editor')
-        )
-      )
-  );
-$$;
-
-create or replace function public.find_user_by_email(p_email text)
-returns table (id uuid, display_name text, avatar_url text)
-language sql
-stable
-security definer
-set search_path = ''
-as $$
-  select
-    p.id,
-    coalesce(nullif(p.display_name, ''), trim(coalesce(p.first_name, '') || ' ' || coalesce(p.last_name, ''))),
-    p.avatar_url
-  from public.profiles p
-  where lower(p.email) = lower(trim(p_email));
-$$;
-
-revoke all on function public.find_user_by_email(text) from public, anon;
-grant execute on function public.find_user_by_email(text) to authenticated;
 
 -- ---------------------------------------------------------------------------
 -- Tables
@@ -260,6 +170,100 @@ create table if not exists public.app_settings (
   value jsonb not null,
   updated_at timestamptz not null default now()
 );
+
+-- ---------------------------------------------------------------------------
+-- Access helper functions (defined after tables so SQL bodies can resolve them)
+-- ---------------------------------------------------------------------------
+
+create or replace function public.app_is_admin()
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select coalesce(
+    (select p.is_admin from public.profiles p where p.id = auth.uid()),
+    false
+  );
+$$;
+
+create or replace function public.folder_role(p_folder_id uuid, p_user_id uuid)
+returns text
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select m.role
+  from public.folder_members m
+  where m.folder_id = p_folder_id
+    and m.user_id = p_user_id
+    and m.status = 'accepted'
+  limit 1;
+$$;
+
+create or replace function public.can_read_project(p_project_id uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select exists (
+    select 1
+    from public.projects p
+    where p.id = p_project_id
+      and p.deleted_at is null
+      and (
+        (p.folder_id is null and p.creator_id = auth.uid())
+        or (
+          p.folder_id is not null
+          and public.folder_role(p.folder_id, auth.uid()) in ('owner', 'editor', 'viewer')
+        )
+      )
+  );
+$$;
+
+create or replace function public.can_write_project(p_project_id uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select exists (
+    select 1
+    from public.projects p
+    where p.id = p_project_id
+      and p.deleted_at is null
+      and (
+        (p.folder_id is null and p.creator_id = auth.uid())
+        or (
+          p.folder_id is not null
+          and public.folder_role(p.folder_id, auth.uid()) in ('owner', 'editor')
+        )
+      )
+  );
+$$;
+
+create or replace function public.find_user_by_email(p_email text)
+returns table (id uuid, display_name text, avatar_url text)
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select
+    p.id,
+    coalesce(nullif(p.display_name, ''), trim(coalesce(p.first_name, '') || ' ' || coalesce(p.last_name, ''))),
+    p.avatar_url
+  from public.profiles p
+  where lower(p.email) = lower(trim(p_email));
+$$;
+
+revoke all on function public.find_user_by_email(text) from public, anon;
+grant execute on function public.find_user_by_email(text) to authenticated;
 
 -- ---------------------------------------------------------------------------
 -- Indexes
