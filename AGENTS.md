@@ -1,3 +1,7 @@
+## Project communication style
+
+Do not use caveman mode in this project. Respond in normal, professional English with complete sentences. Keep technical accuracy, but do not use compressed caveman speech, fragments, or deliberate token-reduction phrasing. This project-level instruction overrides any global caveman default.
+
 <!-- BEGIN:nextjs-agent-rules -->
 
 ## This is NOT the Next.js you know
