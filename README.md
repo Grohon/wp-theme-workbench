@@ -73,4 +73,4 @@ Domain modules never import Next.js, React, or Supabase. Keep it that way.
 
 ## Status
 
-Phase 0 scaffold. Feature work lands in Phase 1 steps 1A-1F (see implementation plan).
+Phase 1A: authentication (sign-up, sign-in, password reset, email confirmation), protected app shell with sidebar and command menu, and dashboard skeleton. Remaining Phase 1 steps 1B-1F are tracked in `.agents/implementation-plan.md`.

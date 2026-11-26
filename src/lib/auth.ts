@@ -1,0 +1,37 @@
+import "server-only";
+import { cache } from "react";
+import { redirect } from "next/navigation";
+import { createClient } from "@/lib/supabase/server";
+import type { AppUser } from "@/lib/user";
+
+export { userDisplayName } from "@/lib/user";
+
+export const getCurrentUser = cache(async (): Promise<AppUser | null> => {
+  const supabase = await createClient();
+  const {
+    data: { user },
+    error,
+  } = await supabase.auth.getUser();
+  if (error || !user) return null;
+
+  const { data: profile } = await supabase
+    .from("profiles")
+    .select("email, first_name, last_name, display_name, is_admin")
+    .eq("id", user.id)
+    .maybeSingle();
+
+  return {
+    id: user.id,
+    email: profile?.email ?? user.email ?? "",
+    firstName: profile?.first_name ?? "",
+    lastName: profile?.last_name ?? "",
+    displayName: profile?.display_name ?? null,
+    isAdmin: profile?.is_admin ?? false,
+  };
+});
+
+export async function requireUser(): Promise<AppUser> {
+  const user = await getCurrentUser();
+  if (!user) redirect("/login");
+  return user;
+}
