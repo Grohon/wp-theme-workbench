@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import type { ThemeAnalysis } from "@/lib/domain/theme-json";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -45,6 +46,9 @@ export function AnalyzeForm() {
 
   return (
     <div className="mx-auto w-full max-w-4xl space-y-6">
+      <p className="text-sm text-muted-foreground">
+        Need a project? <Link href="/import" className="underline">Import theme.json</Link>.
+      </p>
       <Card>
         <CardHeader>
           <CardTitle>Analyze theme.json</CardTitle>

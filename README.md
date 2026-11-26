@@ -73,4 +73,6 @@ Domain modules never import Next.js, React, or Supabase. Keep it that way.
 
 ## Status
 
-Phase 1A: authentication (sign-up, sign-in, password reset, email confirmation), protected app shell with sidebar and command menu, and dashboard skeleton. Remaining Phase 1 steps 1B-1F are tracked in `.agents/implementation-plan.md`.
+Phase 1 feature set is implemented: authentication, protected shell, folders/projects with role-based access, project workspace with Settings/Colors/JSON tabs, autosave and revisions, analyzer and import flow, global Color Library with deterministic naming and learning, notifications, activity, settings, account, and Admin Center.
+
+Not yet covered: syntax-highlighted JSON editing (currently a validated textarea), active-session management and account deletion UI, rich revision comparison, and Phase 2 features. See `.agents/implementation-plan.md` and PRD §13.

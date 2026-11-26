@@ -128,3 +128,6 @@
     @apply font-sans;
   }
 }
+html[data-density="compact"] {
+  font-size: 14px;
+}

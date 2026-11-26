@@ -1,5 +1,8 @@
-import { PagePlaceholder } from "@/components/app/page-placeholder";
+import type { Metadata } from "next";
+import { SettingsPanel } from "@/components/settings/settings-panel";
+
+export const metadata: Metadata = { title: "Settings" };
 
 export default function SettingsPage() {
-  return <PagePlaceholder title="Settings" description="Appearance, notifications, shortcuts, and privacy." />;
+  return <SettingsPanel />;
 }

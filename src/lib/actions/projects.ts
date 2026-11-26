@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { requireUser } from "@/lib/auth";
 import type { ThemeDocument } from "@/lib/domain/theme-json";
+import { logActivity } from "@/lib/server/activity";
 import { removeProjectObservations, syncProjectObservations } from "@/lib/server/learning";
 import { createClient } from "@/lib/supabase/server";
 import { createServiceClient } from "@/lib/supabase/service";
@@ -76,6 +77,13 @@ export async function createProject(formData: FormData): Promise<void> {
 
   await createInitialRevision(project.id, document, user.id);
   await syncProjectObservations(project.id, document as ThemeDocument);
+  await logActivity({
+    actorId: user.id,
+    projectId: project.id,
+    folderId,
+    eventType: "project_created",
+    summary: `Created project ${name}`,
+  });
   revalidatePath("/projects");
   revalidatePath("/dashboard");
 }
@@ -92,6 +100,12 @@ export async function renameProject(formData: FormData): Promise<void> {
     .eq("id", projectId)
     .is("deleted_at", null);
   if (error) throw new Error(error.message);
+  await logActivity({
+    actorId: user.id,
+    projectId,
+    eventType: "project_renamed",
+    summary: `Renamed project to ${name}`,
+  });
   revalidatePath("/projects");
   revalidatePath("/dashboard");
 }
@@ -107,6 +121,12 @@ export async function deleteProject(formData: FormData): Promise<void> {
     .eq("id", projectId);
   if (error) throw new Error(error.message);
   await removeProjectObservations(projectId);
+  await logActivity({
+    actorId: user.id,
+    projectId,
+    eventType: "project_deleted",
+    summary: `Deleted project ${projectId.slice(0, 8)}`,
+  });
   revalidatePath("/projects");
   revalidatePath("/dashboard");
 }
@@ -146,6 +166,13 @@ export async function duplicateProject(formData: FormData): Promise<void> {
 
   await createInitialRevision(copy.id, source.document, user.id);
   await syncProjectObservations(copy.id, source.document as ThemeDocument);
+  await logActivity({
+    actorId: user.id,
+    projectId: copy.id,
+    folderId: source.folder_id,
+    eventType: "project_duplicated",
+    summary: `Duplicated project ${source.name}`,
+  });
   revalidatePath("/projects");
   revalidatePath("/dashboard");
 }
@@ -173,6 +200,13 @@ export async function moveProject(formData: FormData): Promise<void> {
     .eq("id", projectId)
     .is("deleted_at", null);
   if (error) throw new Error(error.message);
+  await logActivity({
+    actorId: user.id,
+    projectId,
+    folderId,
+    eventType: "project_moved",
+    summary: folderId ? "Moved project into a folder" : "Moved project to My Projects",
+  });
   revalidatePath("/projects");
   revalidatePath("/folders");
   revalidatePath("/dashboard");

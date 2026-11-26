@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import type { ThemeDocument } from "@/lib/domain/theme-json";
+import { logActivity } from "@/lib/server/activity";
 import { syncProjectObservations } from "@/lib/server/learning";
 import { createClient } from "@/lib/supabase/server";
 import { createServiceClient } from "@/lib/supabase/service";
@@ -78,6 +79,13 @@ export async function POST(request: Request) {
       await service.from("projects").update({ head_revision_id: revision.id }).eq("id", project.id);
     }
     await syncProjectObservations(project.id, input.document as ThemeDocument);
+    await logActivity({
+      actorId: user.id,
+      projectId: project.id,
+      folderId: input.folderId ?? null,
+      eventType: "theme_json_imported",
+      summary: `Imported theme.json as ${input.name}`,
+    });
 
     revalidatePath("/projects");
     revalidatePath("/dashboard");
@@ -130,6 +138,12 @@ export async function POST(request: Request) {
   }
 
   await syncProjectObservations(input.projectId, input.document as ThemeDocument);
+  await logActivity({
+    actorId: user.id,
+    projectId: input.projectId,
+    eventType: input.mode === "merge" ? "theme_json_merged" : "theme_json_replaced",
+    summary: `Imported theme.json (${input.mode})`,
+  });
 
   revalidatePath("/projects");
   revalidatePath(`/projects/${input.projectId}`);

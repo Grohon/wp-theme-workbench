@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { requireUser } from "@/lib/auth";
+import { logActivity } from "@/lib/server/activity";
 import { removeProjectObservations } from "@/lib/server/learning";
 import { createClient } from "@/lib/supabase/server";
 import { createServiceClient } from "@/lib/supabase/service";
@@ -29,8 +30,18 @@ export async function createFolder(formData: FormData): Promise<void> {
   if (!name) throw new Error("Folder name is required.");
   const user = await requireUser();
   const supabase = await createClient();
-  const { error } = await supabase.from("folders").insert({ name, owner_id: user.id });
+  const { data: folder, error } = await supabase
+    .from("folders")
+    .insert({ name, owner_id: user.id })
+    .select("id")
+    .single();
   if (error) throw new Error(error.message);
+  await logActivity({
+    actorId: user.id,
+    folderId: folder.id,
+    eventType: "folder_created",
+    summary: `Created folder ${name}`,
+  });
   revalidatePath("/folders");
   revalidatePath("/dashboard");
 }
@@ -39,9 +50,15 @@ export async function renameFolder(formData: FormData): Promise<void> {
   const folderId = field(formData, "folderId");
   const name = field(formData, "name");
   if (!folderId || !name) throw new Error("Folder and name are required.");
-  const { supabase } = await requireFolderOwner(folderId);
+  const { user, supabase } = await requireFolderOwner(folderId);
   const { error } = await supabase.from("folders").update({ name }).eq("id", folderId);
   if (error) throw new Error(error.message);
+  await logActivity({
+    actorId: user.id,
+    folderId,
+    eventType: "folder_renamed",
+    summary: `Renamed folder to ${name}`,
+  });
   revalidatePath("/folders");
   revalidatePath("/dashboard");
 }
@@ -50,7 +67,7 @@ export async function deleteFolder(formData: FormData): Promise<void> {
   const folderId = field(formData, "folderId");
   const moveProjects = field(formData, "moveProjects") === "true";
   if (!folderId) throw new Error("Folder is required.");
-  const { supabase } = await requireFolderOwner(folderId);
+  const { user, supabase } = await requireFolderOwner(folderId);
   const service = createServiceClient();
 
   if (moveProjects) {
@@ -72,6 +89,11 @@ export async function deleteFolder(formData: FormData): Promise<void> {
 
   const { error } = await supabase.from("folders").delete().eq("id", folderId);
   if (error) throw new Error(error.message);
+  await logActivity({
+    actorId: user.id,
+    eventType: "folder_deleted",
+    summary: `Deleted folder (projects ${moveProjects ? "moved" : "deleted"})`,
+  });
   revalidatePath("/folders");
   revalidatePath("/projects");
   revalidatePath("/dashboard");
@@ -112,6 +134,12 @@ export async function inviteFolderMember(formData: FormData): Promise<void> {
     user_id: target.id,
     type: "folder_invitation",
     payload: { folderId, role, invitedBy: user.id },
+  });
+  await logActivity({
+    actorId: user.id,
+    folderId,
+    eventType: "member_invited",
+    summary: `Invited a member as ${role}`,
   });
 
   revalidatePath("/folders");
@@ -162,6 +190,12 @@ export async function respondToInvitation(formData: FormData): Promise<void> {
     .eq("user_id", user.id)
     .eq("status", "pending");
   if (error) throw new Error(error.message);
+  await logActivity({
+    actorId: user.id,
+    folderId,
+    eventType: status === "accepted" ? "invitation_accepted" : "invitation_declined",
+    summary: status === "accepted" ? "Accepted a folder invitation" : "Declined a folder invitation",
+  });
   revalidatePath("/folders");
   revalidatePath("/shared");
   revalidatePath("/dashboard");
