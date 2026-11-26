@@ -41,7 +41,10 @@ npm run lint
 npm test
 npm run build
 npm run test:e2e
+npm run test:rls:remote
 ```
+
+`test:rls:remote` verifies RLS directly against the linked hosted database without Docker. It creates fixtures in a transaction and rolls them back. It reads credentials from `.env.local`. If a corporate TLS proxy breaks certificate validation, set `NODE_TLS_REJECT_UNAUTHORIZED=0` for that command only.
 
 ## Layout
 

@@ -284,10 +284,6 @@ create index if not exists canonical_aliases_idx on public.canonical_colors usin
 -- Triggers
 -- ---------------------------------------------------------------------------
 
-drop trigger if exists trg_profiles_updated_at on public.profiles;
-create trigger trg_profiles_updated_at before update on public.profiles
-  for each row execute function public.set_updated_at();
-
 drop trigger if exists trg_folders_updated_at on public.folders;
 create trigger trg_folders_updated_at before update on public.folders
   for each row execute function public.set_updated_at();
@@ -365,6 +361,27 @@ as $$
 $$;
 
 revoke all on function public.admin_color_evidence(char(7)) from public, anon, authenticated;
+grant execute on function public.admin_color_evidence(char(7)) to authenticated;
+
+-- ---------------------------------------------------------------------------
+-- Grants (RLS still controls which rows are visible)
+-- ---------------------------------------------------------------------------
+
+grant usage on schema public to authenticated;
+grant select, insert, update, delete on
+  public.profiles,
+  public.folders,
+  public.folder_members,
+  public.projects,
+  public.revisions,
+  public.canonical_colors,
+  public.color_observations,
+  public.naming_dictionary,
+  public.naming_recommendations,
+  public.activities,
+  public.notifications,
+  public.app_settings
+to authenticated;
 
 -- ---------------------------------------------------------------------------
 -- Row Level Security
