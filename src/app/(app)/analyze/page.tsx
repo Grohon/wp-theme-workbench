@@ -1,5 +1,8 @@
-import { PagePlaceholder } from "@/components/app/page-placeholder";
+import type { Metadata } from "next";
+import { AnalyzeForm } from "@/components/analyze/analyze-form";
+
+export const metadata: Metadata = { title: "Analyze theme.json" };
 
 export default function AnalyzePage() {
-  return <PagePlaceholder title="Analyze theme.json" description="Inspect a document without creating a project." />;
+  return <AnalyzeForm />;
 }
