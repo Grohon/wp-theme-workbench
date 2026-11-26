@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import {
   createProject,
   deleteProject,
@@ -75,7 +76,11 @@ export default async function ProjectsPage() {
             {data.projects.map((project) => (
               <Card key={project.id}>
                 <CardHeader>
-                  <CardTitle className="text-base">{project.name}</CardTitle>
+                  <CardTitle className="text-base">
+                    <Link href={`/projects/${project.id}`} className="hover:underline">
+                      {project.name}
+                    </Link>
+                  </CardTitle>
                   <CardDescription>
                     {project.folderName ?? "My Projects"} · {project.colorCount} colors
                   </CardDescription>

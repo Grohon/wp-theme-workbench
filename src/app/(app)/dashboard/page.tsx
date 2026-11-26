@@ -64,7 +64,11 @@ function ProjectGrid({ projects }: { projects: ProjectCard[] }) {
       {projects.map((project) => (
         <Card key={project.id}>
           <CardHeader>
-            <CardTitle className="text-base">{project.name}</CardTitle>
+            <CardTitle className="text-base">
+              <Link href={`/projects/${project.id}`} className="hover:underline">
+                {project.name}
+              </Link>
+            </CardTitle>
             <CardDescription>Updated {formatDate(project.updatedAt)}</CardDescription>
           </CardHeader>
           <CardContent className="text-xs text-muted-foreground">
