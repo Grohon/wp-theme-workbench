@@ -1,0 +1,42 @@
+{
+  "version": 3,
+  "title": "Fixture Theme",
+  "vendorProperty": { "keep": true },
+  "settings": {
+    "layout": { "contentSize": "48rem", "wideSize": "90rem", "gridColumnCount": 12 },
+    "spacing": {
+      "spacingSizes": [{ "name": "Small", "slug": "small", "size": "0.5rem" }]
+    },
+    "color": {
+      "palette": [
+        { "name": "Deep Teal", "slug": "deep-teal", "color": "#0B4F4A" },
+        { "name": "Paper", "slug": "paper", "color": "#FAF8F3" }
+      ],
+      "gradients": [
+        {
+          "name": "Teal Fade",
+          "slug": "teal-fade",
+          "gradient": "linear-gradient(90deg, #0B4F4A 0%, #FAF8F3 100%)"
+        }
+      ],
+      "duotone": [
+        { "name": "Duotone", "slug": "duotone", "colors": ["#000000", "#FAF8F3"] }
+      ]
+    },
+    "typography": {
+      "fontFamilies": [
+        { "name": "Serif", "slug": "serif", "fontFamily": "Georgia, serif" }
+      ],
+      "fontWeights": [{ "name": "Bold", "slug": "bold", "weight": 700 }]
+    }
+  },
+  "styles": {
+    "color": { "background": "var:preset|color|paper", "text": "#0B4F4A" },
+    "blocks": {
+      "core/group": {
+        "color": { "background": "#FAF8F3" },
+        "custom": { "unknownBlockProperty": "keep" }
+      }
+    }
+  }
+}

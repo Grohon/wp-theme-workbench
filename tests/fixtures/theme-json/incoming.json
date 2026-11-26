@@ -1,0 +1,14 @@
+{
+  "settings": {
+    "layout": { "contentSize": "640px" },
+    "color": {
+      "palette": [
+        { "name": "Deep Teal Updated", "slug": "deep-teal", "color": "#0B4F4A" },
+        { "name": "Coral", "slug": "coral", "color": "#FF7F50" }
+      ]
+    }
+  },
+  "styles": {
+    "color": { "text": "#222222" }
+  }
+}
