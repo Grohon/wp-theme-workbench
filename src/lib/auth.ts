@@ -16,7 +16,7 @@ export const getCurrentUser = cache(async (): Promise<AppUser | null> => {
 
   const { data: profile } = await supabase
     .from("profiles")
-    .select("email, first_name, last_name, display_name, is_admin")
+    .select("email, first_name, last_name, display_name, is_admin, last_login_at")
     .eq("id", user.id)
     .maybeSingle();
 
@@ -27,6 +27,7 @@ export const getCurrentUser = cache(async (): Promise<AppUser | null> => {
     lastName: profile?.last_name ?? "",
     displayName: profile?.display_name ?? null,
     isAdmin: profile?.is_admin ?? false,
+    lastLoginAt: profile?.last_login_at ?? user.last_sign_in_at ?? null,
   };
 });
 

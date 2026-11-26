@@ -1,6 +1,10 @@
 import type { Metadata } from "next";
 import { requireUser } from "@/lib/auth";
-import { updateProfile } from "@/lib/actions/account";
+import {
+  deleteAccount,
+  signOutOtherSessions,
+  updateProfile,
+} from "@/lib/actions/account";
 import { ResetPasswordForm } from "@/components/auth/reset-password-form";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -66,13 +70,41 @@ export default async function AccountPage() {
         </section>
         <Card className="h-fit">
           <CardHeader>
-            <CardTitle>Sessions and deletion</CardTitle>
+            <CardTitle>Sessions</CardTitle>
+            <CardDescription>
+              Last sign-in:{" "}
+              {user.lastLoginAt ? new Date(user.lastLoginAt).toLocaleString() : "not recorded"}
+            </CardDescription>
           </CardHeader>
-          <CardContent className="text-sm text-muted-foreground">
-            Active session management and account deletion are planned for a later step.
+          <CardContent>
+            <form action={signOutOtherSessions}>
+              <Button type="submit" size="sm" variant="outline">
+                Sign out other sessions
+              </Button>
+            </form>
           </CardContent>
         </Card>
       </div>
+
+      <Card className="border-destructive/40">
+        <CardHeader>
+          <CardTitle className="text-destructive">Delete account</CardTitle>
+          <CardDescription>
+            Warning: this permanently deletes your account, projects, folders, and learning data. This cannot be undone.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <form action={deleteAccount} className="flex flex-col gap-3 sm:flex-row">
+            <div className="flex-1 space-y-2">
+              <Label htmlFor="delete-confirmation">Type DELETE to confirm</Label>
+              <Input id="delete-confirmation" name="confirmation" placeholder="DELETE" required />
+            </div>
+            <div className="flex items-end">
+              <Button type="submit" variant="destructive">Delete account</Button>
+            </div>
+          </form>
+        </CardContent>
+      </Card>
     </div>
   );
 }

@@ -5,6 +5,7 @@ export type AppUser = {
   lastName: string;
   displayName: string | null;
   isAdmin: boolean;
+  lastLoginAt: string | null;
 };
 
 export function userDisplayName(user: AppUser): string {
