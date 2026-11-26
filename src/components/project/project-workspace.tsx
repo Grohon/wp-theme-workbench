@@ -100,6 +100,7 @@ export function ProjectWorkspace({ project }: { project: ProjectWorkspaceData })
       <RevisionHistory
         projectId={project.id}
         baseRevisionId={editor.revisionId}
+        currentDocument={editor.document}
         onRestored={(document, revisionId) => editor.applyRemote(document, revisionId)}
       />
 

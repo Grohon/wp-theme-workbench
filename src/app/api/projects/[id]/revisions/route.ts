@@ -18,7 +18,7 @@ export async function GET(_request: Request, ctx: { params: Promise<{ id: string
 
   const { data, error } = await supabase
     .from("revisions")
-    .select("id, kind, summary, created_at, created_by")
+    .select("id, kind, summary, created_at, created_by, document")
     .eq("project_id", id)
     .order("created_at", { ascending: false })
     .limit(100);
