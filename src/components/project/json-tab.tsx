@@ -1,9 +1,22 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
+import dynamic from "next/dynamic";
+import { json } from "@codemirror/lang-json";
+import { search, searchKeymap } from "@codemirror/search";
+import { EditorView, keymap } from "@codemirror/view";
+import { githubDark } from "@uiw/codemirror-theme-github";
 import { parseThemeJson, type ThemeDocument } from "@/lib/domain/theme-json";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+
+const CodeMirror = dynamic(() => import("@uiw/react-codemirror"), {
+  ssr: false,
+  loading: () => (
+    <div className="h-[60vh] w-full rounded-lg border bg-muted/30 p-4 text-sm text-muted-foreground">
+      Loading editor...
+    </div>
+  ),
+});
 
 type UpdateFn = (mutate: (document: ThemeDocument) => ThemeDocument) => void;
 
@@ -17,8 +30,11 @@ export function JsonTab({
   update: UpdateFn;
 }) {
   const [text, setText] = useState(() => JSON.stringify(themeDocument, null, 2));
-  const [query, setQuery] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const extensions = useMemo(
+    () => [json(), search({ top: true }), keymap.of(searchKeymap), EditorView.lineWrapping],
+    [],
+  );
 
   function onTextChange(value: string) {
     setText(value);
@@ -45,7 +61,7 @@ export function JsonTab({
   function download() {
     const blob = new Blob([text], { type: "application/json" });
     const url = URL.createObjectURL(blob);
-    const anchor = document.createElement("a");
+    const anchor = window.document.createElement("a");
     anchor.href = url;
     anchor.download = `${projectName.replace(/[^a-z0-9]+/gi, "-").toLowerCase()}.json`;
     anchor.click();
@@ -60,22 +76,21 @@ export function JsonTab({
           Copy
         </Button>
         <Button type="button" variant="outline" size="sm" onClick={download}>Download</Button>
-        <Input
-          aria-label="Search in JSON"
-          value={query}
-          onChange={(event) => setQuery(event.target.value)}
-          placeholder="Find in JSON"
-          className="max-w-56"
-        />
+        <span className="self-center text-xs text-muted-foreground">
+          Press <kbd className="rounded border px-1">Ctrl/Cmd + F</kbd> to search in JSON.
+        </span>
       </div>
       {error ? <p className="text-sm text-destructive">{error}</p> : null}
-      <textarea
-        aria-label="theme.json source"
-        value={text}
-        onChange={(event) => onTextChange(event.target.value)}
-        spellCheck={false}
-        className="h-[60vh] w-full rounded-lg border bg-background p-4 font-mono text-xs leading-relaxed outline-none focus:ring-2 focus:ring-ring/40"
-      />
+      <div className="overflow-hidden rounded-lg border">
+        <CodeMirror
+          value={text}
+          onChange={onTextChange}
+          extensions={extensions}
+          theme={githubDark}
+          height="60vh"
+          basicSetup={{ foldGutter: true, highlightActiveLine: true, autocompletion: true }}
+        />
+      </div>
       <p className="text-xs text-muted-foreground">
         Valid JSON is applied to the shared document immediately. Unknown properties are preserved.
       </p>
