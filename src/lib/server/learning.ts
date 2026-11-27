@@ -1,5 +1,5 @@
 import "server-only";
-import { extractColorObservations, nameHex } from "@/lib/domain/color";
+import { extractColorObservations, nameHex, slugify, uniqueName } from "@/lib/domain/color";
 import type { ThemeDocument } from "@/lib/domain/theme-json";
 import { createServiceClient } from "@/lib/supabase/service";
 
@@ -43,16 +43,33 @@ export async function ensureCanonical(hex: string): Promise<void> {
   });
   if (!decision.ok) return;
 
-  await service.from("canonical_colors").insert({
+  let name = decision.decision.name;
+  let slug = decision.decision.slug;
+  const { data: slugRows } = await service
+    .from("canonical_colors")
+    .select("name")
+    .eq("slug", slug);
+  if (slugRows && slugRows.length > 0) {
+    const takenNames = [
+      ...(canonicalRows ?? []).map((row) => row.name),
+      ...(dictionaryRows ?? []).map((row) => row.name),
+      ...slugRows.map((row) => row.name),
+    ];
+    name = uniqueName(name, takenNames);
+    slug = slugify(name);
+  }
+
+  const { error } = await service.from("canonical_colors").insert({
     hex,
-    name: decision.decision.name,
-    slug: decision.decision.slug,
+    name,
+    slug,
     naming_type: decision.decision.namingType,
     aliases: [],
     source: decision.decision.source,
     algorithm_version: decision.decision.algorithmVersion,
     review_status: decision.decision.reviewRequired ? "provisional" : "approved",
   });
+  if (error) throw new Error(error.message);
 }
 
 export async function syncProjectObservations(

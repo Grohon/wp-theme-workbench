@@ -156,14 +156,14 @@ export function ImportForm({
             </div>
           )}
 
-          <div className="grid gap-3 sm:grid-cols-3">
+          <div className="grid gap-4 sm:grid-cols-3 sm:items-end">
             <div className="space-y-2">
               <Label htmlFor="import-mode">Operation</Label>
               <select
                 id="import-mode"
                 value={mode}
                 onChange={(event) => setMode(event.target.value as typeof mode)}
-                className="h-8 rounded-md border bg-background px-2 text-sm"
+                className="h-8 w-full rounded-md border bg-background px-2 text-sm"
               >
                 <option value="create">Create new project</option>
                 <option value="replace">Replace existing</option>
@@ -181,7 +181,7 @@ export function ImportForm({
                   id="import-folder"
                   value={folderId}
                   onChange={(event) => setFolderId(event.target.value)}
-                  className="h-8 rounded-md border bg-background px-2 text-sm"
+                  className="h-8 w-full rounded-md border bg-background px-2 text-sm"
                 >
                   <option value="">My Projects</option>
                   {folders.map((folder) => (
@@ -196,7 +196,7 @@ export function ImportForm({
                   id="import-project"
                   value={projectId}
                   onChange={(event) => setProjectId(event.target.value)}
-                  className="h-8 rounded-md border bg-background px-2 text-sm"
+                  className="h-8 w-full rounded-md border bg-background px-2 text-sm"
                 >
                   <option value="">Select project</option>
                   {projects.map((project) => (
@@ -207,7 +207,7 @@ export function ImportForm({
             )}
           </div>
 
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2 pt-1">
             <Button type="button" variant="outline" onClick={() => void runPreview()} disabled={busy}>
               Preview changes
             </Button>

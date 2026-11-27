@@ -58,10 +58,10 @@ export async function createProject(formData: FormData): Promise<void> {
   if (!name) throw new Error("Project name is required.");
   const folderId = optionalFolderId(formData);
   const user = folderId ? await assertCanEditFolder(folderId) : await requireUser();
-  const supabase = await createClient();
+  const service = createServiceClient();
   const document = {};
 
-  const { data: project, error } = await supabase
+  const { data: project, error } = await service
     .from("projects")
     .insert({
       name,

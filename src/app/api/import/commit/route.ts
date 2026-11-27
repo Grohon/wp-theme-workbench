@@ -47,7 +47,7 @@ export async function POST(request: Request) {
   const service = createServiceClient();
 
   if (input.mode === "create") {
-    const { data: project, error } = await supabase
+    const { data: project, error } = await service
       .from("projects")
       .insert({
         name: input.name,
