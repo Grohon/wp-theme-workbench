@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState } from "react";
+import { useEffect, useActionState } from "react";
 import { signUp } from "@/lib/actions/auth";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -10,6 +10,12 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 
 export function RegisterForm() {
   const [state, action, pending] = useActionState(signUp, {});
+
+  useEffect(() => {
+    // A full page load is required: the session cookie arrives with the action response.
+    // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+    if (state.success) window.location.assign("/dashboard");
+  }, [state.success]);
 
   return (
     <Card>

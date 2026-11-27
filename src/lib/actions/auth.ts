@@ -8,6 +8,7 @@ import { createClient } from "@/lib/supabase/server";
 export type AuthState = {
   error?: string;
   message?: string;
+  success?: boolean;
 };
 
 function field(formData: FormData, name: string): string {
@@ -32,8 +33,9 @@ export async function signIn(_state: AuthState, formData: FormData): Promise<Aut
   const { error } = await supabase.auth.signInWithPassword({ email, password });
   if (error) return { error: error.message };
 
-  revalidatePath("/", "layout");
-  redirect("/dashboard");
+  // Navigation happens with a full page load in the client so the fresh cookie
+  // is used on the next request instead of a cached client-router payload.
+  return { success: true };
 }
 
 export async function signUp(_state: AuthState, formData: FormData): Promise<AuthState> {
@@ -58,8 +60,7 @@ export async function signUp(_state: AuthState, formData: FormData): Promise<Aut
 
   if (error) return { error: error.message };
   if (data.session) {
-    revalidatePath("/", "layout");
-    redirect("/dashboard");
+    return { success: true };
   }
   return { message: "Check your email to confirm your account." };
 }

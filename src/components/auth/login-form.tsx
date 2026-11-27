@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState } from "react";
+import { useEffect, useActionState } from "react";
 import { signIn } from "@/lib/actions/auth";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -10,6 +10,12 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 
 export function LoginForm() {
   const [state, action, pending] = useActionState(signIn, {});
+
+  useEffect(() => {
+    // A full page load is required: the session cookie arrives with the action response.
+    // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+    if (state.success) window.location.assign("/dashboard");
+  }, [state.success]);
 
   return (
     <Card>
@@ -34,8 +40,8 @@ export function LoginForm() {
             />
           </div>
           {state.error ? <p className="text-sm text-destructive">{state.error}</p> : null}
-          <Button type="submit" className="w-full" disabled={pending}>
-            {pending ? "Signing in..." : "Sign in"}
+          <Button type="submit" className="w-full" disabled={pending || state.success}>
+            {pending || state.success ? "Signing in..." : "Sign in"}
           </Button>
         </form>
         <div className="mt-4 flex justify-between text-sm text-muted-foreground">
