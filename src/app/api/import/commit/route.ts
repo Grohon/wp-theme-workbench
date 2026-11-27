@@ -14,7 +14,7 @@ const commitSchema = z.object({
   projectId: z.string().uuid().optional(),
   document: z.record(z.string(), z.unknown()),
   sourceType: z.enum(["file", "url", "paste"]),
-  sourceUrl: z.string().url().nullable().optional(),
+  sourceUrl: z.union([z.string().url(), z.literal(""), z.null()]).optional(),
 });
 
 export async function POST(request: Request) {

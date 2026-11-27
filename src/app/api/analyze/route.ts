@@ -6,7 +6,7 @@ import { fetchSafeJson } from "@/lib/server/url-fetch";
 const requestSchema = z.object({
   source: z.enum(["paste", "url"]),
   content: z.string().optional(),
-  url: z.string().url().optional(),
+  url: z.union([z.string().url(), z.literal("")]).optional(),
 });
 
 export async function POST(request: Request) {

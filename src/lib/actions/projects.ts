@@ -146,7 +146,8 @@ export async function duplicateProject(formData: FormData): Promise<void> {
   if (!source) throw new Error("Project not found.");
   if (source.folder_id) await assertCanEditFolder(source.folder_id);
 
-  const { data: copy, error } = await supabase
+  const service = createServiceClient();
+  const { data: copy, error } = await service
     .from("projects")
     .insert({
       name: `${source.name} (Copy)`,

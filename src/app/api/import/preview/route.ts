@@ -12,7 +12,7 @@ import { createClient } from "@/lib/supabase/server";
 const previewSchema = z.object({
   source: z.enum(["paste", "url"]),
   content: z.string().optional(),
-  url: z.string().url().optional(),
+  url: z.union([z.string().url(), z.literal("")]).optional(),
   mode: z.enum(["create", "replace", "merge"]),
   projectId: z.string().uuid().optional(),
 });

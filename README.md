@@ -83,4 +83,6 @@ Phase 2 features are implemented: WCAG contrast checker, theme-to-theme comparis
 
 Account settings include last sign-in, active sessions, sign out other sessions, and confirmed account deletion. The JSON tab uses CodeMirror with syntax highlighting, folding, validation, and in-editor search.
 
+The Playwright suite covers desktop and mobile layout/overflow across every route, mobile navigation, auth, folder/project lifecycle, project editor with autosave and revisions, analyzer/import, color tools, diagnostics, typography, settings, account, notifications, and access control.
+
 The only remaining items are product-policy decisions in PRD §15 (movement rules, deletion recovery, confidence thresholds, name-collision fallback, and revision retention). See `.agents/implementation-plan.md`.

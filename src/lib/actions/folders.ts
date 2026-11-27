@@ -36,6 +36,16 @@ export async function createFolder(formData: FormData): Promise<void> {
     .select("id")
     .single();
   if (error) throw new Error(error.message);
+
+  const service = createServiceClient();
+  const { error: memberError } = await service.from("folder_members").insert({
+    folder_id: folder.id,
+    user_id: user.id,
+    role: "owner",
+    status: "accepted",
+  });
+  if (memberError) throw new Error(memberError.message);
+
   await logActivity({
     actorId: user.id,
     folderId: folder.id,

@@ -25,7 +25,7 @@ export type FolderMember = {
 export async function getFolderDetail(id: string) {
   await connection();
   if (!z.string().uuid().safeParse(id).success) notFound();
-  await requireUser();
+  const user = await requireUser();
   const supabase = await createClient();
 
   const { data: folder, error } = await supabase
@@ -51,7 +51,7 @@ export async function getFolderDetail(id: string) {
         .from("folder_members")
         .select("role")
         .eq("folder_id", id)
-        .eq("user_id", (await requireUser()).id)
+        .eq("user_id", user.id)
         .eq("status", "accepted")
         .maybeSingle(),
       supabase
@@ -112,8 +112,13 @@ export async function getFolderDetail(id: string) {
       createdAt: folder.created_at,
       updatedAt: folder.updated_at,
     },
-    role: (membership?.role ?? "viewer") as "owner" | "editor" | "viewer",
-    canEdit: membership?.role === "owner" || membership?.role === "editor",
+    role: (folder.owner_id === user.id
+      ? "owner"
+      : membership?.role ?? "viewer") as "owner" | "editor" | "viewer",
+    canEdit:
+      folder.owner_id === user.id ||
+      membership?.role === "owner" ||
+      membership?.role === "editor",
     projects,
     members,
   };
