@@ -55,10 +55,10 @@ export default async function ProjectsPage() {
                 name="folderId"
                 defaultValue=""
               >
-                <option value="">My Projects</option>
+                <option value="">Workspace root</option>
                 {data.folders.map((folder) => (
                   <option key={folder.id} value={folder.id}>
-                    {folder.name}
+                    {folder.label}
                   </option>
                 ))}
               </NativeSelect>
@@ -85,13 +85,13 @@ export default async function ProjectsPage() {
                     </Link>
                   </CardTitle>
                   <CardDescription>
-                    {project.folderName ?? "My Projects"} | {project.colorCount} colors |{" "}
+                    {project.folderName ?? "Workspace root"} | {project.colorCount} colors |{" "}
                     {project.fontFamilyCount} fonts
                   </CardDescription>
                   <CardAction>
                     <ProjectCardMenu
                       project={project}
-                      folders={data.folders.map((folder) => ({ id: folder.id, name: folder.name }))}
+                      folders={data.folders.map((folder) => ({ id: folder.id, name: folder.label }))}
                     />
                   </CardAction>
                 </CardHeader>

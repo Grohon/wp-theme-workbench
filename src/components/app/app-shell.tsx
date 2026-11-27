@@ -17,18 +17,23 @@ import {
   GitCompareArrows,
   LayoutDashboard,
   Menu,
-  Moon,
   Palette,
   Settings as SettingsIcon,
-  Share2,
   Shield,
   Sun,
+  Moon,
   Type,
   UserRound,
   X,
 } from "lucide-react";
 import { signOut } from "@/lib/actions/auth";
-import type { NavigationData, SidebarFolder, SidebarProject } from "@/lib/data/navigation";
+import {
+  collectFolderProjects,
+  flattenFolderTree,
+  type NavigationData,
+  type SidebarFolder,
+  type SidebarProject,
+} from "@/lib/navigation/types";
 import type { AppUser } from "@/lib/user";
 import { userDisplayName } from "@/lib/user";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -40,7 +45,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { cn } from "@/lib/utils";
 import {
   applyAppearance,
   useAppearance,
@@ -48,9 +52,9 @@ import {
   useDensity,
   useIsDark,
 } from "@/hooks/use-appearance";
+import { cn } from "@/lib/utils";
 
 type NavItem = {
-  id?: string;
   href: string;
   label: string;
   icon: typeof Bell;
@@ -60,13 +64,7 @@ const TOP_ITEMS: NavItem[] = [
   { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
 ];
 
-const COLLECTIONS: NavItem[] = [
-  { id: "projects", href: "/projects", label: "My Projects", icon: Folder },
-  { id: "folders", href: "/folders", label: "My Folders", icon: Folder },
-  { id: "shared", href: "/shared", label: "Shared with me", icon: Share2 },
-];
-
-const BOTTOM_ITEMS: NavItem[] = [
+const UTILITY_ITEMS: NavItem[] = [
   { href: "/library", label: "Color Library", icon: Palette },
   { href: "/contrast", label: "Contrast Checker", icon: Contrast },
   { href: "/compare", label: "Compare themes", icon: GitCompareArrows },
@@ -80,47 +78,48 @@ const BOTTOM_ITEMS: NavItem[] = [
 
 const ADMIN_ITEM: NavItem = { href: "/admin", label: "Admin Center", icon: Shield };
 
-const sidebarListeners = new Set<() => void>();
+const listeners = new Set<() => void>();
 
-function subscribeToSidebar(listener: () => void) {
-  sidebarListeners.add(listener);
+function subscribe(listener: () => void) {
+  listeners.add(listener);
   return () => {
-    sidebarListeners.delete(listener);
+    listeners.delete(listener);
   };
 }
 
-function getSidebarSnapshot() {
-  return typeof window !== "undefined" && window.localStorage.getItem("sidebar-collapsed") === "true";
+function getCollapsed() {
+  return typeof window !== "undefined" &&
+    window.localStorage.getItem("sidebar-collapsed") === "true";
 }
 
-function getServerSidebarSnapshot() {
+function getCollapsedServer() {
   return false;
 }
 
-function setSidebarCollapsed(value: boolean) {
+function setCollapsed(value: boolean) {
   window.localStorage.setItem("sidebar-collapsed", String(value));
-  for (const listener of sidebarListeners) listener();
+  for (const listener of listeners) listener();
 }
 
-function getExpandedSnapshot() {
+function getExpanded() {
   if (typeof window === "undefined") return "{}";
   return window.localStorage.getItem("sidebar-expanded") ?? "{}";
 }
 
-function getServerExpandedSnapshot() {
+function getExpandedServer() {
   return "{}";
 }
 
 function setExpanded(key: string, value: boolean) {
   let current: Record<string, boolean> = {};
   try {
-    current = JSON.parse(getExpandedSnapshot()) as Record<string, boolean>;
+    current = JSON.parse(getExpanded()) as Record<string, boolean>;
   } catch {
     current = {};
   }
   current[key] = value;
   window.localStorage.setItem("sidebar-expanded", JSON.stringify(current));
-  for (const listener of sidebarListeners) listener();
+  for (const listener of listeners) listener();
 }
 
 function initials(name: string): string {
@@ -143,6 +142,7 @@ function NavLink({
   collapsed,
   depth = 0,
   icon: Icon,
+  count,
   onNavigate,
 }: {
   href: string;
@@ -151,6 +151,7 @@ function NavLink({
   collapsed: boolean;
   depth?: number;
   icon?: typeof Bell;
+  count?: number;
   onNavigate?: () => void;
 }) {
   return (
@@ -162,13 +163,19 @@ function NavLink({
         "h-7 w-full justify-start",
         active && "bg-primary/10 text-foreground hover:bg-primary/15",
         collapsed && "justify-center px-0",
-        depth > 0 && "h-6 pl-4 text-xs",
-        depth > 1 && "pl-6",
+        depth > 0 && "pl-3 text-xs",
+        depth > 1 && "pl-5",
+        depth > 2 && "pl-7",
       )}
       onClick={onNavigate}
     >
-      {Icon ? <Icon className={cn("size-4", active && "text-primary")} /> : null}
-      {!collapsed ? <span className="truncate">{label}</span> : null}
+      {Icon ? <Icon className={cn("size-4 shrink-0", active && "text-primary")} /> : null}
+      {!collapsed ? <span className="min-w-0 flex-1 truncate">{label}</span> : null}
+      {!collapsed && count !== undefined ? (
+        <span className="shrink-0 text-[10px] text-muted-foreground" data-tabular>
+          {count}
+        </span>
+      ) : null}
     </Link>
   );
 }
@@ -194,20 +201,48 @@ function ExpandButton({
   );
 }
 
-function FolderBranch({
+function ProjectLink({
+  project,
+  activePathname,
+  collapsed,
+  depth,
+  onNavigate,
+}: {
+  project: SidebarProject;
+  activePathname: string;
+  collapsed: boolean;
+  depth: number;
+  onNavigate?: () => void;
+}) {
+  return (
+    <NavLink
+      href={`/projects/${project.id}`}
+      label={project.name}
+      active={isActive(activePathname, `/projects/${project.id}`)}
+      collapsed={collapsed}
+      depth={depth}
+      icon={FileJson}
+      onNavigate={onNavigate}
+    />
+  );
+}
+
+function FolderNode({
   folder,
   expanded,
-  onToggle,
   pathname,
   collapsed,
+  onToggle,
   onNavigate,
+  depth,
 }: {
   folder: SidebarFolder;
   expanded: Record<string, boolean>;
-  onToggle: (key: string, value: boolean) => void;
   pathname: string;
   collapsed: boolean;
+  onToggle: (key: string, value: boolean) => void;
   onNavigate?: () => void;
+  depth: number;
 }) {
   const key = `folder:${folder.id}`;
   const open = Boolean(expanded[key]) && !collapsed;
@@ -224,30 +259,121 @@ function FolderBranch({
             label={folder.name}
             active={isActive(pathname, `/folders/${folder.id}`)}
             collapsed={collapsed}
-            depth={1}
+            depth={depth}
             icon={Folder}
+            count={folder.totalCount}
             onNavigate={onNavigate}
           />
         </div>
       </div>
       {open ? (
         <div className="space-y-0">
-          {folder.projects.length === 0 ? (
-            <p className="pl-14 text-[11px] text-muted-foreground">No projects</p>
-          ) : (
-            folder.projects.map((project: SidebarProject) => (
-              <NavLink
-                key={project.id}
-                href={`/projects/${project.id}`}
-                label={project.name}
-                active={isActive(pathname, `/projects/${project.id}`)}
-                collapsed={collapsed}
-                depth={2}
-                icon={FileJson}
-                onNavigate={onNavigate}
-              />
-            ))
-          )}
+          {folder.projects.map((project) => (
+            <ProjectLink
+              key={project.id}
+              project={project}
+              activePathname={pathname}
+              collapsed={collapsed}
+              depth={depth + 1}
+              onNavigate={onNavigate}
+            />
+          ))}
+          {folder.children.map((child) => (
+            <FolderNode
+              key={child.id}
+              folder={child}
+              expanded={expanded}
+              pathname={pathname}
+              collapsed={collapsed}
+              onToggle={onToggle}
+              onNavigate={onNavigate}
+              depth={depth + 1}
+            />
+          ))}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+function TreeSection({
+  id,
+  label,
+  folders,
+  projects,
+  expanded,
+  pathname,
+  collapsed,
+  onToggle,
+  onNavigate,
+}: {
+  id: string;
+  label: string;
+  folders: SidebarFolder[];
+  projects: SidebarProject[];
+  expanded: Record<string, boolean>;
+  pathname: string;
+  collapsed: boolean;
+  onToggle: (key: string, value: boolean) => void;
+  onNavigate?: () => void;
+}) {
+  const key = `section:${id}`;
+  const open = Boolean(expanded[key]) && !collapsed;
+  const total = folders.reduce((sum, folder) => sum + folder.totalCount, 0) + projects.length;
+
+  return (
+    <div className="space-y-0">
+      <div className="flex items-center gap-0.5">
+        {!collapsed ? (
+          <ExpandButton label={label} open={open} onClick={() => onToggle(key, !open)} />
+        ) : null}
+        <div className="min-w-0 flex-1">
+          <button
+            type="button"
+            onClick={() => onToggle(key, !open)}
+            className={cn(
+              buttonVariants({ variant: "ghost" }),
+              "h-7 w-full justify-start",
+              collapsed && "justify-center px-0",
+            )}
+            title={collapsed ? label : undefined}
+          >
+            <Folder className="size-4 shrink-0" />
+            {!collapsed ? (
+              <>
+                <span className="min-w-0 flex-1 truncate text-left">{label}</span>
+                <span className="shrink-0 text-[10px] text-muted-foreground" data-tabular>
+                  {total}
+                </span>
+              </>
+            ) : null}
+          </button>
+        </div>
+      </div>
+      {open ? (
+        <div className="space-y-0">
+          {projects.map((project) => (
+            <ProjectLink
+              key={project.id}
+              project={project}
+              activePathname={pathname}
+              collapsed={collapsed}
+              depth={2}
+              onNavigate={onNavigate}
+            />
+          ))}
+          {folders.map((folder) => (
+            <FolderNode
+              key={folder.id}
+              folder={folder}
+              expanded={expanded}
+              pathname={pathname}
+              collapsed={collapsed}
+              onToggle={onToggle}
+              onNavigate={onNavigate}
+              depth={1}
+            />
+          ))}
         </div>
       ) : null}
     </div>
@@ -275,69 +401,7 @@ function SidebarContent({
   onToggle?: () => void;
   onNavigate?: () => void;
 }) {
-  const bottomItems = isAdmin ? [...BOTTOM_ITEMS, ADMIN_ITEM] : BOTTOM_ITEMS;
-
-  function renderCollection(collection: NavItem) {
-    const key = `section:${collection.id ?? collection.href}`;
-    const open = Boolean(expanded[key]) && !collapsed;
-    const folders =
-      collection.href === "/folders"
-        ? navigation.ownedFolders
-        : collection.href === "/shared"
-          ? navigation.sharedFolders
-          : [];
-    const privateProjects = collection.href === "/projects" ? navigation.privateProjects : [];
-
-    return (
-      <div key={collection.href} className="space-y-0">
-        <div className="flex items-center gap-0.5">
-          {!collapsed ? (
-            <ExpandButton label={collection.label} open={open} onClick={() => onToggleExpanded(key, !open)} />
-          ) : null}
-          <div className="min-w-0 flex-1">
-            <NavLink
-              href={collection.href}
-              label={collection.label}
-              active={isActive(pathname, collection.href) && !isActive(pathname, "/folders/") && !isActive(pathname, "/projects/")}
-              collapsed={collapsed}
-              icon={collection.icon}
-              onNavigate={onNavigate}
-            />
-          </div>
-        </div>
-        {open ? (
-          <div className="space-y-0">
-            {privateProjects.map((project) => (
-              <NavLink
-                key={project.id}
-                href={`/projects/${project.id}`}
-                label={project.name}
-                active={isActive(pathname, `/projects/${project.id}`)}
-                collapsed={collapsed}
-                depth={2}
-                icon={FileJson}
-                onNavigate={onNavigate}
-              />
-            ))}
-            {folders.map((folder) => (
-              <FolderBranch
-                key={folder.id}
-                folder={folder}
-                expanded={expanded}
-                onToggle={onToggleExpanded}
-                pathname={pathname}
-                collapsed={collapsed}
-                onNavigate={onNavigate}
-              />
-            ))}
-            {privateProjects.length === 0 && folders.length === 0 ? (
-              <p className="pl-14 text-[11px] text-muted-foreground">Empty</p>
-            ) : null}
-          </div>
-        ) : null}
-      </div>
-    );
-  }
+  const utilityItems = isAdmin ? [...UTILITY_ITEMS, ADMIN_ITEM] : UTILITY_ITEMS;
 
   return (
     <div className="flex h-full flex-col gap-3 p-3">
@@ -375,9 +439,33 @@ function SidebarContent({
             onNavigate={onNavigate}
           />
         ))}
-        {COLLECTIONS.map(renderCollection)}
+
+        <TreeSection
+          id="workspace"
+          label="Workspace"
+          folders={navigation.workspaceFolders}
+          projects={navigation.workspaceProjects}
+          expanded={expanded}
+          pathname={pathname}
+          collapsed={collapsed}
+          onToggle={onToggleExpanded}
+          onNavigate={onNavigate}
+        />
+
+        <TreeSection
+          id="shared"
+          label="Shared with me"
+          folders={navigation.sharedFolders}
+          projects={navigation.sharedProjects}
+          expanded={expanded}
+          pathname={pathname}
+          collapsed={collapsed}
+          onToggle={onToggleExpanded}
+          onNavigate={onNavigate}
+        />
+
         <div className="my-1 border-t" />
-        {bottomItems.map((item) => (
+        {utilityItems.map((item) => (
           <NavLink
             key={item.href}
             href={item.href}
@@ -429,16 +517,8 @@ export function AppShell({
 }) {
   const pathname = usePathname();
   const router = useRouter();
-  const collapsed = useSyncExternalStore(
-    subscribeToSidebar,
-    getSidebarSnapshot,
-    getServerSidebarSnapshot,
-  );
-  const expandedRaw = useSyncExternalStore(
-    subscribeToSidebar,
-    getExpandedSnapshot,
-    getServerExpandedSnapshot,
-  );
+  const collapsed = useSyncExternalStore(subscribe, getCollapsed, getCollapsedServer);
+  const expandedRaw = useSyncExternalStore(subscribe, getExpanded, getExpandedServer);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [commandOpen, setCommandOpen] = useState(false);
   const [query, setQuery] = useState("");
@@ -446,9 +526,6 @@ export function AppShell({
   const [density] = useDensity();
   const isDark = useIsDark();
   useApplyAppearance(appearance, density);
-
-  const nextAppearance = isDark ? "light" : "dark";
-  const ThemeIcon = isDark ? Moon : Sun;
 
   const expanded = useMemo(() => {
     try {
@@ -470,20 +547,25 @@ export function AppShell({
   }, []);
 
   const allItems = useMemo(() => {
-    const items = [...TOP_ITEMS, ...COLLECTIONS, ...BOTTOM_ITEMS];
+    const items = [...TOP_ITEMS, ...UTILITY_ITEMS];
     if (user.isAdmin) items.push(ADMIN_ITEM);
     return items;
   }, [user.isAdmin]);
 
   const commandEntries = useMemo(() => {
     const entries = allItems.map((item) => ({ href: item.href, label: item.label }));
-    for (const folder of [...navigation.ownedFolders, ...navigation.sharedFolders]) {
-      entries.push({ href: `/folders/${folder.id}`, label: folder.name });
-      for (const project of folder.projects) {
-        entries.push({ href: `/projects/${project.id}`, label: project.name });
-      }
+    for (const folder of [
+      ...flattenFolderTree(navigation.workspaceFolders),
+      ...flattenFolderTree(navigation.sharedFolders),
+    ]) {
+      entries.push({ href: `/folders/${folder.id}`, label: folder.label });
     }
-    for (const project of navigation.privateProjects) {
+    for (const project of [
+      ...navigation.workspaceProjects,
+      ...navigation.sharedProjects,
+      ...collectFolderProjects(navigation.workspaceFolders),
+      ...collectFolderProjects(navigation.sharedFolders),
+    ]) {
       entries.push({ href: `/projects/${project.id}`, label: project.name });
     }
     const normalized = query.trim().toLowerCase();
@@ -496,15 +578,18 @@ export function AppShell({
     if (match && !pathname.startsWith("/folders/") && !pathname.startsWith("/projects/")) {
       return match.label;
     }
-    const folder = [...navigation.ownedFolders, ...navigation.sharedFolders].find((item) =>
-      isActive(pathname, `/folders/${item.id}`),
-    );
+    const folders = [
+      ...flattenFolderTree(navigation.workspaceFolders),
+      ...flattenFolderTree(navigation.sharedFolders),
+    ];
+    const folder = folders.find((item) => isActive(pathname, `/folders/${item.id}`));
     if (folder) return folder.name;
-    const project = [...navigation.privateProjects, ...navigation.ownedFolders.flatMap((item) => item.projects), ...navigation.sharedFolders.flatMap((item) => item.projects)].find(
-      (item) => isActive(pathname, `/projects/${item.id}`),
-    );
-    return project?.name ?? "Workspace";
+    if (pathname.startsWith("/projects/")) return "Project";
+    return "Workspace";
   }, [allItems, navigation, pathname]);
+
+  const ThemeIcon = isDark ? Moon : Sun;
+  const nextAppearance = isDark ? "light" : "dark";
 
   return (
     <div className="flex min-h-full">
@@ -523,7 +608,7 @@ export function AppShell({
             user={user}
             expanded={expanded}
             onToggleExpanded={setExpanded}
-            onToggle={() => setSidebarCollapsed(!collapsed)}
+            onToggle={() => setCollapsed(!collapsed)}
           />
         </div>
       </aside>
@@ -599,7 +684,7 @@ export function AppShell({
         <DialogContent className="sm:max-w-lg">
           <DialogHeader>
             <DialogTitle>Command menu</DialogTitle>
-            <DialogDescription>Search navigation and quick actions.</DialogDescription>
+            <DialogDescription>Search pages, folders, and projects.</DialogDescription>
           </DialogHeader>
           <Input
             autoFocus

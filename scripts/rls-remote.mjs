@@ -156,6 +156,12 @@ try {
     [folderId, OWNER, EDITOR, VIEWER, OUTSIDER],
   );
 
+  const nestedResult = await client.query(
+    "insert into public.folders (owner_id, parent_id, name) values ($1, $2, 'RLS nested folder') returning id",
+    [OWNER, folderId],
+  );
+  const nestedFolderId = nestedResult.rows[0].id;
+
   step("folder and members inserted");
   const privateResult = await client.query(
     "insert into public.projects (creator_id, name) values ($1, 'RLS private') returning id",
@@ -221,6 +227,16 @@ try {
       client.query(
         "insert into public.projects (creator_id, folder_id, name) values ($1, $2, 'RLS editor project')",
         [EDITOR, folderId],
+      ),
+    );
+    check(
+      "editor inherits access to nested folder",
+      (await count("select count(*)::int n from public.folders where id = $1", [nestedFolderId])) === 1,
+    );
+    await expectSuccess("editor can create project in nested folder", () =>
+      client.query(
+        "insert into public.projects (creator_id, folder_id, name) values ($1, $2, 'RLS nested project')",
+        [EDITOR, nestedFolderId],
       ),
     );
     await expectFailure("editor cannot invite members", () =>

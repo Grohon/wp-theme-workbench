@@ -31,15 +31,11 @@ export async function POST(request: Request) {
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   if (input.folderId) {
-    const { data: membership } = await supabase
-      .from("folder_members")
-      .select("role")
-      .eq("folder_id", input.folderId)
-      .eq("user_id", user.id)
-      .eq("status", "accepted")
-      .in("role", ["owner", "editor"])
-      .maybeSingle();
-    if (!membership) {
+    const { data: role } = await supabase.rpc("folder_role", {
+      p_folder_id: input.folderId,
+      p_user_id: user.id,
+    });
+    if (role !== "owner" && role !== "editor") {
       return NextResponse.json({ error: "Cannot create projects in that folder." }, { status: 403 });
     }
   }

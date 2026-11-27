@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { requireUser } from "@/lib/auth";
+import { assertFolderRole, isDescendantFolder } from "@/lib/server/access";
 import { logActivity } from "@/lib/server/activity";
 import { removeProjectObservations } from "@/lib/server/learning";
 import { createClient } from "@/lib/supabase/server";
@@ -12,32 +13,57 @@ function field(formData: FormData, name: string): string {
   return typeof value === "string" ? value.trim() : "";
 }
 
+function optionalId(formData: FormData, name: string): string | null {
+  return field(formData, name) || null;
+}
+
+async function subtreeFolderIds(folderId: string): Promise<string[]> {
+  const service = createServiceClient();
+  const { data, error } = await service.from("folders").select("id, parent_id");
+  if (error) throw new Error(error.message);
+
+  const children = new Map<string, string[]>();
+  for (const folder of data ?? []) {
+    const parent = folder.parent_id as string | null;
+    if (!parent) continue;
+    children.set(parent, [...(children.get(parent) ?? []), folder.id]);
+  }
+
+  const result: string[] = [];
+  const queue = [folderId];
+  const visited = new Set<string>();
+  while (queue.length > 0) {
+    const current = queue.shift()!;
+    if (visited.has(current)) continue;
+    visited.add(current);
+    result.push(current);
+    queue.push(...(children.get(current) ?? []));
+  }
+  return result;
+}
+
 async function requireFolderOwner(folderId: string) {
   const user = await requireUser();
-  const supabase = await createClient();
-  const { data: folder } = await supabase
-    .from("folders")
-    .select("id")
-    .eq("id", folderId)
-    .eq("owner_id", user.id)
-    .maybeSingle();
-  if (!folder) throw new Error("Folder not found or you are not the owner.");
-  return { user, supabase };
+  await assertFolderRole(folderId, user.id, ["owner"]);
+  return { user, service: createServiceClient() };
 }
 
 export async function createFolder(formData: FormData): Promise<void> {
   const name = field(formData, "name");
+  const parentId = optionalId(formData, "parentId");
   if (!name) throw new Error("Folder name is required.");
+
   const user = await requireUser();
-  const supabase = await createClient();
-  const { data: folder, error } = await supabase
+  if (parentId) await assertFolderRole(parentId, user.id, ["owner", "editor"]);
+
+  const service = createServiceClient();
+  const { data: folder, error } = await service
     .from("folders")
-    .insert({ name, owner_id: user.id })
+    .insert({ name, owner_id: user.id, parent_id: parentId })
     .select("id")
     .single();
   if (error) throw new Error(error.message);
 
-  const service = createServiceClient();
   const { error: memberError } = await service.from("folder_members").insert({
     folder_id: folder.id,
     user_id: user.id,
@@ -53,6 +79,39 @@ export async function createFolder(formData: FormData): Promise<void> {
     summary: `Created folder ${name}`,
   });
   revalidatePath("/folders");
+  revalidatePath("/projects");
+  revalidatePath("/dashboard");
+}
+
+export async function moveFolder(formData: FormData): Promise<void> {
+  const folderId = field(formData, "folderId");
+  const parentId = optionalId(formData, "parentId");
+  if (!folderId) throw new Error("Folder is required.");
+
+  const user = await requireUser();
+  await assertFolderRole(folderId, user.id, ["owner"]);
+  if (parentId) {
+    await assertFolderRole(parentId, user.id, ["owner", "editor"]);
+    if (await isDescendantFolder(parentId, folderId)) {
+      throw new Error("A folder cannot be moved into itself or its descendant.");
+    }
+  }
+
+  const service = createServiceClient();
+  const { error } = await service
+    .from("folders")
+    .update({ parent_id: parentId })
+    .eq("id", folderId);
+  if (error) throw new Error(error.message);
+
+  await logActivity({
+    actorId: user.id,
+    folderId,
+    eventType: "folder_moved",
+    summary: parentId ? "Moved folder" : "Moved folder to workspace root",
+  });
+  revalidatePath("/folders");
+  revalidatePath("/projects");
   revalidatePath("/dashboard");
 }
 
@@ -60,8 +119,8 @@ export async function renameFolder(formData: FormData): Promise<void> {
   const folderId = field(formData, "folderId");
   const name = field(formData, "name");
   if (!folderId || !name) throw new Error("Folder and name are required.");
-  const { user, supabase } = await requireFolderOwner(folderId);
-  const { error } = await supabase.from("folders").update({ name }).eq("id", folderId);
+  const { user, service } = await requireFolderOwner(folderId);
+  const { error } = await service.from("folders").update({ name }).eq("id", folderId);
   if (error) throw new Error(error.message);
   await logActivity({
     actorId: user.id,
@@ -70,6 +129,7 @@ export async function renameFolder(formData: FormData): Promise<void> {
     summary: `Renamed folder to ${name}`,
   });
   revalidatePath("/folders");
+  revalidatePath("/projects");
   revalidatePath("/dashboard");
 }
 
@@ -77,27 +137,29 @@ export async function deleteFolder(formData: FormData): Promise<void> {
   const folderId = field(formData, "folderId");
   const moveProjects = field(formData, "moveProjects") === "true";
   if (!folderId) throw new Error("Folder is required.");
-  const { user, supabase } = await requireFolderOwner(folderId);
-  const service = createServiceClient();
+  const { user, service } = await requireFolderOwner(folderId);
+  const subtree = await subtreeFolderIds(folderId);
+
+  const { data: projectRows } = await service
+    .from("projects")
+    .select("id")
+    .in("folder_id", subtree);
+  const projectIds = (projectRows ?? []).map((row) => row.id);
 
   if (moveProjects) {
     const { error } = await service
       .from("projects")
       .update({ folder_id: null })
-      .eq("folder_id", folderId)
+      .in("folder_id", subtree)
       .is("deleted_at", null);
     if (error) throw new Error(error.message);
   } else {
-    const { data: projectRows } = await service
-      .from("projects")
-      .select("id")
-      .eq("folder_id", folderId);
-    for (const row of projectRows ?? []) await removeProjectObservations(row.id);
-    const { error } = await service.from("projects").delete().eq("folder_id", folderId);
+    for (const id of projectIds) await removeProjectObservations(id);
+    const { error } = await service.from("projects").delete().in("folder_id", subtree);
     if (error) throw new Error(error.message);
   }
 
-  const { error } = await supabase.from("folders").delete().eq("id", folderId);
+  const { error } = await service.from("folders").delete().eq("id", folderId);
   if (error) throw new Error(error.message);
   await logActivity({
     actorId: user.id,
@@ -116,16 +178,17 @@ export async function inviteFolderMember(formData: FormData): Promise<void> {
   if (!folderId || !email) throw new Error("Folder and email are required.");
   if (role !== "editor" && role !== "viewer") throw new Error("Invalid role.");
 
-  const { user, supabase } = await requireFolderOwner(folderId);
+  const { user, service } = await requireFolderOwner(folderId);
+  const supabase = await createClient();
   const { data: invitee, error: lookupError } = await supabase.rpc("find_user_by_email", {
     p_email: email,
   });
   if (lookupError) throw new Error(lookupError.message);
   const target = invitee?.[0];
   if (!target) throw new Error("No registered user with that email.");
-  if (target.id === user.id) throw new Error("You are already the folder owner.");
+  if (target.id === user.id) throw new Error("You already own this folder.");
 
-  const { error } = await supabase.from("folder_members").upsert(
+  const { error } = await service.from("folder_members").upsert(
     {
       folder_id: folderId,
       user_id: target.id,
@@ -139,7 +202,6 @@ export async function inviteFolderMember(formData: FormData): Promise<void> {
   );
   if (error) throw new Error(error.message);
 
-  const service = createServiceClient();
   await service.from("notifications").insert({
     user_id: target.id,
     type: "folder_invitation",
@@ -151,7 +213,6 @@ export async function inviteFolderMember(formData: FormData): Promise<void> {
     eventType: "member_invited",
     summary: `Invited a member as ${role}`,
   });
-
   revalidatePath("/folders");
 }
 
@@ -161,8 +222,8 @@ export async function updateFolderMember(formData: FormData): Promise<void> {
   const role = field(formData, "role");
   if (!folderId || !userId) throw new Error("Folder and member are required.");
   if (role !== "editor" && role !== "viewer") throw new Error("Invalid role.");
-  const { supabase } = await requireFolderOwner(folderId);
-  const { error } = await supabase
+  const { service } = await requireFolderOwner(folderId);
+  const { error } = await service
     .from("folder_members")
     .update({ role })
     .eq("folder_id", folderId)
@@ -176,8 +237,8 @@ export async function removeFolderMember(formData: FormData): Promise<void> {
   const folderId = field(formData, "folderId");
   const userId = field(formData, "userId");
   if (!folderId || !userId) throw new Error("Folder and member are required.");
-  const { supabase } = await requireFolderOwner(folderId);
-  const { error } = await supabase
+  const { service } = await requireFolderOwner(folderId);
+  const { error } = await service
     .from("folder_members")
     .delete()
     .eq("folder_id", folderId)

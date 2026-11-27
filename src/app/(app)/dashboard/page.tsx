@@ -142,7 +142,7 @@ export default async function DashboardPage() {
 
       <section className="space-y-3">
         <h2 className="flex items-center gap-2">
-          My Projects
+          Workspace projects
           <span className="text-xs font-normal text-muted-foreground" data-tabular>
             {data.privateProjects.length}
           </span>

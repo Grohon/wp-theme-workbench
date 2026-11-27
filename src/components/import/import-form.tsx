@@ -183,7 +183,7 @@ export function ImportForm({
                   value={folderId}
                   onChange={(event) => setFolderId(event.target.value)}
                 >
-                  <option value="">My Projects</option>
+                  <option value="">Workspace root</option>
                   {folders.map((folder) => (
                     <option key={folder.id} value={folder.id}>{folder.name}</option>
                   ))}

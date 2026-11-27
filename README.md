@@ -77,7 +77,7 @@ The app uses a developer-workbench visual system: cool neutral surfaces, a singl
 
 ## Status
 
-Phase 1 feature set is implemented: authentication, protected shell, folders/projects with role-based access, project workspace with Settings/Colors/JSON tabs, autosave and revisions, analyzer and import flow, global Color Library with deterministic naming and learning, notifications, activity, settings, account, and Admin Center.
+Phase 1 feature set is implemented: authentication, protected shell, a virtual workspace tree with nested folders and root-level projects, role-based access with inherited folder permissions, project workspace with Settings/Colors/JSON tabs, autosave and revisions, analyzer and import flow, global Color Library with deterministic naming and learning, notifications, activity, settings, account, and Admin Center.
 
 Phase 2 features are implemented: WCAG contrast checker, theme-to-theme comparison at `/compare`, OKLab similarity explorer at `/similar`, validation diagnostics at `/validation`, typography specimen tools at `/typography`, block-specific color editing, palette exports (CSS, SCSS, Tailwind, CSV, JSON), property-level revision comparison, and a per-device session list in Account.
 

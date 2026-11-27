@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { requireUser } from "@/lib/auth";
 import type { ThemeDocument } from "@/lib/domain/theme-json";
+import { assertFolderRole } from "@/lib/server/access";
 import { logActivity } from "@/lib/server/activity";
 import { removeProjectObservations, syncProjectObservations } from "@/lib/server/learning";
 import { createClient } from "@/lib/supabase/server";
@@ -20,16 +21,7 @@ function optionalFolderId(formData: FormData): string | null {
 
 async function assertCanEditFolder(folderId: string) {
   const user = await requireUser();
-  const supabase = await createClient();
-  const { data: membership } = await supabase
-    .from("folder_members")
-    .select("role")
-    .eq("folder_id", folderId)
-    .eq("user_id", user.id)
-    .eq("status", "accepted")
-    .in("role", ["owner", "editor"])
-    .maybeSingle();
-  if (!membership) throw new Error("You cannot edit projects in that folder.");
+  await assertFolderRole(folderId, user.id, ["owner", "editor"]);
   return user;
 }
 
@@ -206,7 +198,7 @@ export async function moveProject(formData: FormData): Promise<void> {
     projectId,
     folderId,
     eventType: "project_moved",
-    summary: folderId ? "Moved project into a folder" : "Moved project to My Projects",
+    summary: folderId ? "Moved project into a folder" : "Moved project to workspace root",
   });
   revalidatePath("/projects");
   revalidatePath("/folders");

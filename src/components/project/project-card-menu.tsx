@@ -125,7 +125,7 @@ export function ProjectCardMenu({
         <DialogContent>
           <DialogHeader>
             <DialogTitle>Move project</DialogTitle>
-            <DialogDescription>Move between My Projects and folders you can edit.</DialogDescription>
+            <DialogDescription>Move between the workspace root and folders you can edit.</DialogDescription>
           </DialogHeader>
           <form
             action={(formData) => submitAction(moveProject, formData)}
@@ -139,7 +139,7 @@ export function ProjectCardMenu({
                 name="folderId"
                 defaultValue={project.folderId ?? ""}
               >
-                <option value="">My Projects</option>
+                <option value="">Workspace root</option>
                 {folders.map((folder) => (
                   <option key={folder.id} value={folder.id}>
                     {folder.name}

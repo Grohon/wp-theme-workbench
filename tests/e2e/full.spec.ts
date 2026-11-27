@@ -18,9 +18,9 @@ async function login(page: Page) {
 
 async function deleteProjectByName(page: Page, name: string) {
   await page.goto("/projects");
-  const card = page.locator("div[data-slot='card']").filter({ hasText: name }).first();
-  await card.getByRole("link", { name }).waitFor();
-  const href = await card.getByRole("link", { name }).getAttribute("href");
+  const link = page.getByRole("link", { name, exact: true });
+  await link.waitFor();
+  const href = await link.getAttribute("href");
   const id = href?.split("/").pop();
   expect(id).toBeTruthy();
   const response = await page.evaluate(async (projectId) => {
@@ -238,7 +238,7 @@ test("project editor: settings, colors, JSON, autosave, revisions", async ({ pag
   await page.fill("#new-color-name", "E2E Blue");
   await page.fill("#new-color-hex", "#123ABC");
   await page.getByRole("button", { name: "Add", exact: true }).click();
-  await page.getByText("E2E Blue").waitFor();
+  await expect(page.getByRole("textbox", { name: "Color 1 name" })).toHaveValue("E2E Blue");
 
   await page.getByRole("button", { name: "JSON", exact: true }).click();
   await page.getByRole("button", { name: "Format" }).click();

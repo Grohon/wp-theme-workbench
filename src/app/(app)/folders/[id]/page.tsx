@@ -1,14 +1,22 @@
 import type { Metadata } from "next";
-import { NativeSelect } from "@/components/ui/select-native";
 import Link from "next/link";
 import { createProject } from "@/lib/actions/projects";
-import { inviteFolderMember } from "@/lib/actions/folders";
+import {
+  createFolder,
+  deleteFolder,
+  inviteFolderMember,
+  moveFolder,
+  renameFolder,
+} from "@/lib/actions/folders";
 import { getFolderDetail } from "@/lib/data/folder-detail";
+import { flattenFolderTree, getNavigationData } from "@/lib/data/navigation";
+import { requireUser } from "@/lib/auth";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { NativeSelect } from "@/components/ui/select-native";
 
 export const metadata: Metadata = { title: "Folder" };
 export const instant = false;
@@ -24,9 +32,24 @@ function formatDate(value: string) {
 export default async function FolderDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const data = await getFolderDetail(id);
+  const user = await requireUser();
+  const navigation = await getNavigationData(user);
+  const folderOptions = [...flattenFolderTree(navigation.workspaceFolders), ...flattenFolderTree(navigation.sharedFolders)];
 
   return (
     <div className="mx-auto w-full max-w-5xl space-y-6">
+      <nav className="flex flex-wrap items-center gap-1 text-sm text-muted-foreground">
+        <Link href="/" className="hover:text-foreground">Workspace</Link>
+        {data.breadcrumbs.map((crumb) => (
+          <span key={crumb.id} className="flex items-center gap-1">
+            <span>/</span>
+            <Link href={`/folders/${crumb.id}`} className="hover:text-foreground">{crumb.name}</Link>
+          </span>
+        ))}
+        <span>/</span>
+        <span className="text-foreground">{data.folder.name}</span>
+      </nav>
+
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div className="space-y-2">
           <h1>{data.folder.name}</h1>
@@ -40,31 +63,52 @@ export default async function FolderDetailPage({ params }: { params: Promise<{ i
       {data.canEdit ? (
         <Card>
           <CardHeader>
-            <CardTitle>New project in this folder</CardTitle>
-            <CardDescription>The folder is preselected as the destination.</CardDescription>
+            <CardTitle>Add to this folder</CardTitle>
+            <CardDescription>Create a project or a nested folder here.</CardDescription>
           </CardHeader>
-          <CardContent>
-            <form action={createProject} className="flex flex-col gap-3 sm:flex-row">
+          <CardContent className="grid gap-4 sm:grid-cols-2">
+            <form action={createProject} className="grid gap-2 sm:items-end">
               <input type="hidden" name="folderId" value={data.folder.id} />
-              <div className="flex-1 space-y-2">
-                <Label htmlFor="folder-project-name">Project name</Label>
+              <div className="space-y-2">
+                <Label htmlFor="folder-project-name">New project</Label>
                 <Input id="folder-project-name" name="name" placeholder="Client theme" required />
               </div>
-              <div className="flex items-end">
-                <Button type="submit">Create project</Button>
+              <Button type="submit">Create project</Button>
+            </form>
+            <form action={createFolder} className="grid gap-2 sm:items-end">
+              <input type="hidden" name="parentId" value={data.folder.id} />
+              <div className="space-y-2">
+                <Label htmlFor="subfolder-name">New nested folder</Label>
+                <Input id="subfolder-name" name="name" placeholder="Assets" required />
               </div>
+              <Button type="submit">Create folder</Button>
             </form>
           </CardContent>
         </Card>
       ) : null}
 
+      {data.childFolders.length > 0 ? (
+        <section className="space-y-3">
+          <h2>Nested folders</h2>
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {data.childFolders.map((folder) => (
+              <Link
+                key={folder.id}
+                href={`/folders/${folder.id}`}
+                className="rounded-lg border p-4 transition-colors hover:border-primary/40"
+              >
+                <p className="font-medium">{folder.name}</p>
+                <p className="mt-1 text-xs text-muted-foreground" data-tabular>
+                  {folder.projectCount} projects · {folder.childCount} nested folders
+                </p>
+              </Link>
+            ))}
+          </div>
+        </section>
+      ) : null}
+
       <section className="space-y-3">
-        <h2 className="flex items-center gap-2">
-          Projects
-          <span className="text-xs font-normal text-muted-foreground" data-tabular>
-            {data.projects.length}
-          </span>
-        </h2>
+        <h2>Projects</h2>
         {data.projects.length === 0 ? (
           <div className="rounded-lg border border-dashed px-4 py-6 text-sm text-muted-foreground">
             No projects in this folder yet.
@@ -78,7 +122,7 @@ export default async function FolderDetailPage({ params }: { params: Promise<{ i
                 className="rounded-lg border p-4 transition-colors hover:border-primary/40"
               >
                 <p className="font-medium">{project.name}</p>
-                <p className="mt-1 text-sm text-muted-foreground" data-tabular>
+                <p className="mt-1 text-xs text-muted-foreground" data-tabular>
                   {project.colorCount} colors · {project.fontFamilyCount} families · Updated{" "}
                   {formatDate(project.updatedAt)}
                 </p>
@@ -90,24 +134,73 @@ export default async function FolderDetailPage({ params }: { params: Promise<{ i
 
       <section className="space-y-3">
         <h2>Members</h2>
-        <div className="space-y-2">
-          {data.members.map((member) => (
-            <div
-              key={member.userId}
-              className="flex flex-wrap items-center justify-between gap-2 rounded-md border px-3 py-2 text-sm"
-            >
-              <div>
-                <p className="font-medium">{member.name}</p>
-                {member.email ? <p className="text-xs text-muted-foreground">{member.email}</p> : null}
+        {data.members.length === 0 ? (
+          <div className="rounded-lg border border-dashed px-4 py-6 text-sm text-muted-foreground">
+            No direct members. Access is inherited from the parent folder.
+          </div>
+        ) : (
+          <div className="space-y-2">
+            {data.members.map((member) => (
+              <div
+                key={member.userId}
+                className="flex flex-wrap items-center justify-between gap-2 rounded-md border px-3 py-2 text-sm"
+              >
+                <div>
+                  <p className="font-medium">{member.name}</p>
+                  {member.email ? <p className="text-xs text-muted-foreground">{member.email}</p> : null}
+                </div>
+                <div className="flex gap-2">
+                  <Badge variant="outline">{member.role}</Badge>
+                  <Badge variant="secondary">{member.status}</Badge>
+                </div>
               </div>
-              <div className="flex gap-2">
-                <Badge variant="outline">{member.role}</Badge>
-                <Badge variant="secondary">{member.status}</Badge>
-              </div>
-            </div>
-          ))}
-        </div>
+            ))}
+          </div>
+        )}
       </section>
+
+      {data.role === "owner" ? (
+        <Card>
+          <CardHeader>
+            <CardTitle>Folder settings</CardTitle>
+            <CardDescription>Rename, move, or delete this folder.</CardDescription>
+          </CardHeader>
+          <CardContent className="grid gap-4 sm:grid-cols-2">
+            <form action={renameFolder} className="space-y-2">
+              <input type="hidden" name="folderId" value={data.folder.id} />
+              <Label htmlFor="folder-rename">Name</Label>
+              <div className="flex gap-2">
+                <Input id="folder-rename" name="name" defaultValue={data.folder.name} required />
+                <Button type="submit">Save</Button>
+              </div>
+            </form>
+            <form action={moveFolder} className="space-y-2">
+              <input type="hidden" name="folderId" value={data.folder.id} />
+              <Label htmlFor="folder-parent">Move to</Label>
+              <NativeSelect id="folder-parent" name="parentId" defaultValue={data.folder.parentId ?? ""}>
+                <option value="">Workspace root</option>
+                {folderOptions
+                  .filter((folder) => folder.id !== data.folder.id)
+                  .map((folder) => (
+                    <option key={folder.id} value={folder.id}>{folder.label}</option>
+                  ))}
+              </NativeSelect>
+              <Button type="submit" size="sm">Move folder</Button>
+            </form>
+            <form action={deleteFolder} className="space-y-2 sm:col-span-2">
+              <input type="hidden" name="folderId" value={data.folder.id} />
+              <Label htmlFor="folder-delete">Delete folder</Label>
+              <div className="flex flex-wrap items-center gap-3">
+                <label className="flex items-center gap-2 text-sm">
+                  <input id="folder-delete" type="checkbox" name="moveProjects" value="true" defaultChecked />
+                  Move contained projects to workspace root
+                </label>
+                <Button type="submit" variant="destructive" size="sm">Delete</Button>
+              </div>
+            </form>
+          </CardContent>
+        </Card>
+      ) : null}
 
       {data.role === "owner" ? (
         <Card>
@@ -127,11 +220,7 @@ export default async function FolderDetailPage({ params }: { params: Promise<{ i
               </div>
               <div className="space-y-2">
                 <Label htmlFor="folder-invite-role">Role</Label>
-                <NativeSelect
-                  id="folder-invite-role"
-                  name="role"
-                  defaultValue="editor"
-                >
+                <NativeSelect id="folder-invite-role" name="role" defaultValue="editor">
                   <option value="editor">Editor</option>
                   <option value="viewer">Viewer</option>
                 </NativeSelect>

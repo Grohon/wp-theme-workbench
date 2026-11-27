@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { getFoldersData } from "@/lib/data/folders";
+import { flattenFolderTree } from "@/lib/data/navigation";
 import { getProjectsData } from "@/lib/data/projects";
 import { ImportForm } from "@/components/import/import-form";
 
@@ -18,7 +19,10 @@ export default async function ImportPage() {
         </p>
       </header>
       <ImportForm
-        folders={folderData.folders.map((folder) => ({ id: folder.id, name: folder.name }))}
+        folders={[
+          ...flattenFolderTree(folderData.workspaceFolders),
+          ...flattenFolderTree(folderData.sharedFolders),
+        ].map((folder) => ({ id: folder.id, name: folder.label }))}
         projects={projectData.projects.map((project) => ({ id: project.id, name: project.name }))}
       />
     </div>
