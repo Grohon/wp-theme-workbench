@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import { NativeSelect } from "@/components/ui/select-native";
 import { useRouter } from "next/navigation";
 import { Copy, MoreHorizontal, MoveRight, Pencil, Trash2 } from "lucide-react";
 import {
@@ -133,11 +134,10 @@ export function ProjectCardMenu({
             <input type="hidden" name="projectId" value={project.id} />
             <div className="space-y-2">
               <Label htmlFor={`move-${project.id}`}>Destination</Label>
-              <select
+              <NativeSelect
                 id={`move-${project.id}`}
                 name="folderId"
                 defaultValue={project.folderId ?? ""}
-                className="h-8 w-full rounded-md border bg-background px-2 text-sm"
               >
                 <option value="">My Projects</option>
                 {folders.map((folder) => (
@@ -145,7 +145,7 @@ export function ProjectCardMenu({
                     {folder.name}
                   </option>
                 ))}
-              </select>
+              </NativeSelect>
             </div>
             <DialogFooter>
               <Button type="button" variant="ghost" onClick={() => setMode(null)}>

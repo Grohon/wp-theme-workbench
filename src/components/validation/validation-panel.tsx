@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { NativeSelect } from "@/components/ui/select-native";
 
 type Kind = "project" | "paste" | "url";
 
@@ -77,11 +78,10 @@ export function ValidationPanel({ projects }: { projects: Array<{ id: string; na
           {kind === "project" ? (
             <div className="space-y-2">
               <Label htmlFor="validation-project">Project</Label>
-              <select
+              <NativeSelect
                 id="validation-project"
                 value={projectId}
                 onChange={(event) => setProjectId(event.target.value)}
-                className="h-8 w-full rounded-md border bg-background px-2 text-sm"
               >
                 <option value="">Select project</option>
                 {projects.map((project) => (
@@ -89,7 +89,7 @@ export function ValidationPanel({ projects }: { projects: Array<{ id: string; na
                     {project.name}
                   </option>
                 ))}
-              </select>
+              </NativeSelect>
             </div>
           ) : null}
 

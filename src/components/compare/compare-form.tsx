@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { NativeSelect } from "@/components/ui/select-native";
 import type { ThemeComparison } from "@/lib/domain/theme-json";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -64,11 +65,10 @@ function SourcePanel({
         {value.kind === "project" ? (
           <div className="space-y-2">
             <Label htmlFor={`${title}-project`}>Project</Label>
-            <select
+            <NativeSelect
               id={`${title}-project`}
               value={value.projectId}
               onChange={(event) => onChange({ ...value, projectId: event.target.value })}
-              className="h-8 w-full rounded-md border bg-background px-2 text-sm"
             >
               <option value="">Select project</option>
               {projects.map((project) => (
@@ -76,7 +76,7 @@ function SourcePanel({
                   {project.name}
                 </option>
               ))}
-            </select>
+            </NativeSelect>
           </div>
         ) : null}
 
@@ -120,7 +120,7 @@ function SourcePanel({
 
 function preview(value: unknown): string {
   const text = JSON.stringify(value);
-  return text.length > 90 ? `${text.slice(0, 90)}…` : text;
+  return text.length > 90 ? `${text.slice(0, 90)}Ã¢â‚¬Â¦` : text;
 }
 
 export function CompareForm({ projects }: { projects: Array<{ id: string; name: string }> }) {
@@ -194,8 +194,8 @@ export function CompareForm({ projects }: { projects: Array<{ id: string; name: 
               <div key={index} className="rounded-lg border p-4">
                 <p className="font-medium">{summary.name}</p>
                 <p className="text-sm text-muted-foreground" data-tabular>
-                  Schema {summary.schemaVersion ?? "unknown"} · {summary.solidColors} colors ·{" "}
-                  {summary.fontFamilies} families · {summary.gradients} gradients
+                  Schema {summary.schemaVersion ?? "unknown"} Ã‚Â· {summary.solidColors} colors Ã‚Â·{" "}
+                  {summary.fontFamilies} families Ã‚Â· {summary.gradients} gradients
                 </p>
               </div>
             ))}
@@ -218,7 +218,7 @@ export function CompareForm({ projects }: { projects: Array<{ id: string; name: 
                   <span className="min-w-0 flex-1 break-all font-mono text-xs">{entry.path}</span>
                   {entry.before !== undefined ? (
                     <span className="max-w-xs truncate text-xs text-muted-foreground">
-                      − {preview(entry.before)}
+                      Ã¢Ë†â€™ {preview(entry.before)}
                     </span>
                   ) : null}
                   {entry.after !== undefined ? (

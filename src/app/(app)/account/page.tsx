@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { NativeSelect } from "@/components/ui/select-native";
 import { connection } from "next/server";
 import { requireUser } from "@/lib/auth";
 import {
@@ -56,16 +57,15 @@ export default async function AccountPage() {
             </div>
             <div className="space-y-2">
               <Label htmlFor="avatarPreference">Avatar</Label>
-              <select
+              <NativeSelect
                 id="avatarPreference"
                 name="avatarPreference"
                 defaultValue="initials"
-                className="h-8 rounded-md border bg-background px-2 text-sm"
               >
                 <option value="initials">Initials</option>
                 <option value="gravatar">Gravatar</option>
                 <option value="upload">Uploaded</option>
-              </select>
+              </NativeSelect>
             </div>
             <div className="sm:col-span-2">
               <Button type="submit">Save profile</Button>

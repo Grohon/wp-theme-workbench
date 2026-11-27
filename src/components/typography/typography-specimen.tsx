@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { NativeSelect } from "@/components/ui/select-native";
 import type { TypographySpec } from "@/lib/domain/theme-json";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -67,17 +68,16 @@ export function TypographySpecimen({ projects }: { projects: Array<{ id: string;
           {kind === "project" ? (
             <div className="space-y-2">
               <Label htmlFor="typography-project">Project</Label>
-              <select
+              <NativeSelect
                 id="typography-project"
                 value={projectId}
                 onChange={(event) => setProjectId(event.target.value)}
-                className="h-8 w-full rounded-md border bg-background px-2 text-sm"
               >
                 <option value="">Select project</option>
                 {projects.map((project) => (
                   <option key={project.id} value={project.id}>{project.name}</option>
                 ))}
-              </select>
+              </NativeSelect>
             </div>
           ) : null}
 
@@ -134,10 +134,10 @@ export function TypographySpecimen({ projects }: { projects: Array<{ id: string;
               {spec.fontFamilies.map((family, index) => (
                 <div key={index} className="rounded-md border p-4">
                   <p className="text-3xl" style={{ fontFamily: family.fontFamily || undefined }}>
-                    Ag — The quick brown fox
+                    Ag Ã¢â‚¬â€ The quick brown fox
                   </p>
                   <p className="mt-2 text-xs text-muted-foreground">
-                    {family.name || "Unnamed"} · <span className="font-mono">{family.fontFamily || "no stack"}</span>
+                    {family.name || "Unnamed"} Ã‚Â· <span className="font-mono">{family.fontFamily || "no stack"}</span>
                   </p>
                 </div>
               ))}

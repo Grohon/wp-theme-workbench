@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { NativeSelect } from "@/components/ui/select-native";
 import Link from "next/link";
 import { createProject } from "@/lib/actions/projects";
 import { getProjectsData } from "@/lib/data/projects";
@@ -49,11 +50,10 @@ export default async function ProjectsPage() {
             </div>
             <div className="space-y-2">
               <Label htmlFor="new-project-folder">Destination</Label>
-              <select
+              <NativeSelect
                 id="new-project-folder"
                 name="folderId"
                 defaultValue=""
-                className="h-8 rounded-md border bg-background px-2 text-sm"
               >
                 <option value="">My Projects</option>
                 {data.folders.map((folder) => (
@@ -61,7 +61,7 @@ export default async function ProjectsPage() {
                     {folder.name}
                   </option>
                 ))}
-              </select>
+              </NativeSelect>
             </div>
             <div className="flex items-end">
               <Button type="submit">Create</Button>
@@ -85,7 +85,7 @@ export default async function ProjectsPage() {
                     </Link>
                   </CardTitle>
                   <CardDescription>
-                    {project.folderName ?? "My Projects"} · {project.colorCount} colors ·{" "}
+                    {project.folderName ?? "My Projects"} Ã‚Â· {project.colorCount} colors Ã‚Â·{" "}
                     {project.fontFamilyCount} fonts
                   </CardDescription>
                   <CardAction>

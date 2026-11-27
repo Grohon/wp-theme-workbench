@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { NativeSelect } from "@/components/ui/select-native";
 import Link from "next/link";
 import { createProject } from "@/lib/actions/projects";
 import { inviteFolderMember } from "@/lib/actions/folders";
@@ -126,15 +127,14 @@ export default async function FolderDetailPage({ params }: { params: Promise<{ i
               </div>
               <div className="space-y-2">
                 <Label htmlFor="folder-invite-role">Role</Label>
-                <select
+                <NativeSelect
                   id="folder-invite-role"
                   name="role"
                   defaultValue="editor"
-                  className="h-8 w-full rounded-md border bg-background px-2 text-sm"
                 >
                   <option value="editor">Editor</option>
                   <option value="viewer">Viewer</option>
-                </select>
+                </NativeSelect>
               </div>
               <Button type="submit">Invite</Button>
             </form>

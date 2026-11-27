@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { NativeSelect } from "@/components/ui/select-native";
 import { useRouter } from "next/navigation";
 import type { ThemeDocument, ThemePreview } from "@/lib/domain/theme-json";
 import type { DiffEntry, DiffKind } from "@/lib/domain/theme-json";
@@ -160,16 +161,15 @@ export function ImportForm({
           <div className="grid gap-4 sm:grid-cols-3 sm:items-end">
             <div className="space-y-2">
               <Label htmlFor="import-mode">Operation</Label>
-              <select
+              <NativeSelect
                 id="import-mode"
                 value={mode}
                 onChange={(event) => setMode(event.target.value as typeof mode)}
-                className="h-8 w-full rounded-md border bg-background px-2 text-sm"
               >
                 <option value="create">Create new project</option>
                 <option value="replace">Replace existing</option>
                 <option value="merge">Merge into existing</option>
-              </select>
+              </NativeSelect>
             </div>
             <div className="space-y-2">
               <Label htmlFor="import-name">Project name</Label>
@@ -178,32 +178,30 @@ export function ImportForm({
             {mode === "create" ? (
               <div className="space-y-2">
                 <Label htmlFor="import-folder">Destination</Label>
-                <select
+                <NativeSelect
                   id="import-folder"
                   value={folderId}
                   onChange={(event) => setFolderId(event.target.value)}
-                  className="h-8 w-full rounded-md border bg-background px-2 text-sm"
                 >
                   <option value="">My Projects</option>
                   {folders.map((folder) => (
                     <option key={folder.id} value={folder.id}>{folder.name}</option>
                   ))}
-                </select>
+                </NativeSelect>
               </div>
             ) : (
               <div className="space-y-2">
                 <Label htmlFor="import-project">Destination project</Label>
-                <select
+                <NativeSelect
                   id="import-project"
                   value={projectId}
                   onChange={(event) => setProjectId(event.target.value)}
-                  className="h-8 w-full rounded-md border bg-background px-2 text-sm"
                 >
                   <option value="">Select project</option>
                   {projects.map((project) => (
                     <option key={project.id} value={project.id}>{project.name}</option>
                   ))}
-                </select>
+                </NativeSelect>
               </div>
             )}
           </div>
@@ -251,7 +249,7 @@ export function ImportForm({
 
               <div>
                 <p className="mb-2 text-sm font-medium">
-                  Solid palette · {preview.theme.palette.length} colors
+                  Solid palette Ã‚Â· {preview.theme.palette.length} colors
                 </p>
                 {preview.theme.palette.length === 0 ? (
                   <p className="text-sm text-muted-foreground">No solid palette entries.</p>
@@ -276,15 +274,15 @@ export function ImportForm({
               <div className="grid gap-4 sm:grid-cols-2">
                 <div>
                   <p className="mb-2 text-sm font-medium">
-                    Typography · {preview.theme.fontFamilies.length} families ·{" "}
+                    Typography Ã‚Â· {preview.theme.fontFamilies.length} families Ã‚Â·{" "}
                     {preview.theme.fontSizes.length} sizes
                   </p>
                   <ul className="space-y-1 text-sm text-muted-foreground">
                     {preview.theme.fontFamilies.map((entry, index) => (
-                      <li key={index}>{entry.name || entry.slug}: {entry.fontFamily || "—"}</li>
+                      <li key={index}>{entry.name || entry.slug}: {entry.fontFamily || "Ã¢â‚¬â€"}</li>
                     ))}
                     {preview.theme.fontSizes.map((entry, index) => (
-                      <li key={`size-${index}`}>{entry.name || entry.slug}: {entry.size || "—"}</li>
+                      <li key={`size-${index}`}>{entry.name || entry.slug}: {entry.size || "Ã¢â‚¬â€"}</li>
                     ))}
                     {preview.theme.fontWeights.map((entry, index) => (
                       <li key={`weight-${index}`}>{entry.name}: {entry.weight}</li>
@@ -323,8 +321,8 @@ export function ImportForm({
               <CardTitle>Review</CardTitle>
               <CardDescription>
                 {mode === "create"
-                  ? "New document — no existing project to compare."
-                  : `${preview.summary.added} added · ${preview.summary.updated} updated · ${preview.summary.preserved} preserved · ${preview.summary.removed} removed`}
+                  ? "New document Ã¢â‚¬â€ no existing project to compare."
+                  : `${preview.summary.added} added Ã‚Â· ${preview.summary.updated} updated Ã‚Â· ${preview.summary.preserved} preserved Ã‚Â· ${preview.summary.removed} removed`}
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-2">

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { NativeSelect } from "@/components/ui/select-native";
 import Link from "next/link";
 import {
   createFolder,
@@ -98,7 +99,7 @@ export default async function FoldersPage() {
                           </Link>
                         </CardTitle>
                         <CardDescription>
-                          {folder.projectCount} projects · Owner: {folder.ownerName ?? "Unknown"}
+                          {folder.projectCount} projects Ã‚Â· Owner: {folder.ownerName ?? "Unknown"}
                         </CardDescription>
                       </div>
                       <Badge variant="outline">{folder.role}</Badge>
@@ -174,15 +175,14 @@ export default async function FoldersPage() {
                           </div>
                           <div className="space-y-2">
                             <Label htmlFor={`invite-role-${folder.id}`}>Role</Label>
-                            <select
+                            <NativeSelect
                               id={`invite-role-${folder.id}`}
                               name="role"
                               defaultValue="editor"
-                              className="h-8 rounded-md border bg-background px-2 text-sm"
                             >
                               <option value="editor">Editor</option>
                               <option value="viewer">Viewer</option>
-                            </select>
+                            </NativeSelect>
                           </div>
                           <Button type="submit" size="sm">Invite</Button>
                         </form>
