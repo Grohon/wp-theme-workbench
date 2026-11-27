@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  compareThemes,
   analyzeThemeJson,
   getPath,
   mergeThemeJson,
@@ -83,5 +84,22 @@ describe("analyzeThemeJson", () => {
     expect(analysis.colors.gradientCount).toBe(1);
     expect(analysis.colors.duotoneCount).toBe(1);
     expect(analysis.warnings.some((warning) => warning.includes("vendorProperty"))).toBe(true);
+  });
+});
+
+describe("compareThemes", () => {
+  it("summarizes both documents and reports directional changes", () => {
+    const comparison = compareThemes(
+      "Base",
+      complex as ThemeDocument,
+      "Incoming",
+      incoming as ThemeDocument,
+    );
+    expect(comparison.base.name).toBe("Base");
+    expect(comparison.target.name).toBe("Incoming");
+    expect(comparison.base.solidColors).toBe(2);
+    expect(comparison.summary.added).toBeGreaterThan(0);
+    expect(comparison.summary.updated).toBeGreaterThan(0);
+    expect(comparison.summary.removed).toBeGreaterThan(0);
   });
 });
