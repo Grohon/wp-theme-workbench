@@ -157,10 +157,13 @@ export default async function FoldersPage() {
                             <Button type="submit" size="sm" variant="outline">Save</Button>
                           </div>
                         </form>
-                        <form action={inviteFolderMember} className="space-y-2">
+                        <form
+                          action={inviteFolderMember}
+                          className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_auto_auto] sm:items-end"
+                        >
                           <input type="hidden" name="folderId" value={folder.id} />
-                          <Label htmlFor={`invite-${folder.id}`}>Invite by email</Label>
-                          <div className="flex gap-2">
+                          <div className="space-y-2">
+                            <Label htmlFor={`invite-${folder.id}`}>Invite by email</Label>
                             <Input
                               id={`invite-${folder.id}`}
                               name="email"
@@ -168,12 +171,20 @@ export default async function FoldersPage() {
                               placeholder="developer@example.com"
                               required
                             />
-                            <select name="role" defaultValue="editor" className="rounded-md border bg-background px-2 text-sm">
+                          </div>
+                          <div className="space-y-2">
+                            <Label htmlFor={`invite-role-${folder.id}`}>Role</Label>
+                            <select
+                              id={`invite-role-${folder.id}`}
+                              name="role"
+                              defaultValue="editor"
+                              className="h-8 rounded-md border bg-background px-2 text-sm"
+                            >
                               <option value="editor">Editor</option>
                               <option value="viewer">Viewer</option>
                             </select>
-                            <Button type="submit" size="sm">Invite</Button>
                           </div>
+                          <Button type="submit" size="sm">Invite</Button>
                         </form>
                         <form action={deleteFolder} className="space-y-2 sm:col-span-2">
                           <input type="hidden" name="folderId" value={folder.id} />

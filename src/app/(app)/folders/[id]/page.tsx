@@ -115,19 +115,28 @@ export default async function FolderDetailPage({ params }: { params: Promise<{ i
             <CardDescription>Only existing registered users can be invited.</CardDescription>
           </CardHeader>
           <CardContent>
-            <form action={inviteFolderMember} className="flex flex-col gap-3 sm:flex-row">
+            <form
+              action={inviteFolderMember}
+              className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_140px_auto] sm:items-end"
+            >
               <input type="hidden" name="folderId" value={data.folder.id} />
-              <div className="flex-1 space-y-2">
+              <div className="space-y-2">
                 <Label htmlFor="folder-invite-email">Email</Label>
                 <Input id="folder-invite-email" name="email" type="email" required />
               </div>
-              <select name="role" defaultValue="editor" className="h-8 rounded-md border bg-background px-2 text-sm">
-                <option value="editor">Editor</option>
-                <option value="viewer">Viewer</option>
-              </select>
-              <div className="flex items-end">
-                <Button type="submit">Invite</Button>
+              <div className="space-y-2">
+                <Label htmlFor="folder-invite-role">Role</Label>
+                <select
+                  id="folder-invite-role"
+                  name="role"
+                  defaultValue="editor"
+                  className="h-8 w-full rounded-md border bg-background px-2 text-sm"
+                >
+                  <option value="editor">Editor</option>
+                  <option value="viewer">Viewer</option>
+                </select>
               </div>
+              <Button type="submit">Invite</Button>
             </form>
           </CardContent>
         </Card>
