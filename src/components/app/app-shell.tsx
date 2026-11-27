@@ -158,10 +158,10 @@ function NavLink({
       title={collapsed ? label : undefined}
       className={cn(
         buttonVariants({ variant: active ? "secondary" : "ghost" }),
-        "w-full justify-start",
+        "h-7 w-full justify-start",
         active && "bg-primary/10 text-foreground hover:bg-primary/15",
         collapsed && "justify-center px-0",
-        depth > 0 && "h-7 pl-7 text-xs",
+        depth > 0 && "h-6 pl-7 text-xs",
         depth > 1 && "pl-10",
       )}
       onClick={onNavigate}
@@ -186,7 +186,7 @@ function ExpandButton({
       type="button"
       aria-label={`${open ? "Collapse" : "Expand"} ${label}`}
       onClick={onClick}
-      className="flex size-6 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
+      className="flex size-5 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
     >
       {open ? <ChevronDown className="size-3.5" /> : <ChevronRight className="size-3.5" />}
     </button>
@@ -212,8 +212,8 @@ function FolderBranch({
   const open = Boolean(expanded[key]) && !collapsed;
 
   return (
-    <div className="space-y-0.5">
-      <div className="flex items-center gap-1">
+    <div className="space-y-0">
+      <div className="flex items-center gap-0.5">
         {!collapsed ? (
           <ExpandButton label={folder.name} open={open} onClick={() => onToggle(key, !open)} />
         ) : null}
@@ -229,7 +229,7 @@ function FolderBranch({
         </div>
       </div>
       {open ? (
-        <div className="space-y-0.5">
+        <div className="space-y-0">
           {folder.projects.length === 0 ? (
             <p className="pl-14 text-[11px] text-muted-foreground">No projects</p>
           ) : (
@@ -286,8 +286,8 @@ function SidebarContent({
     const privateProjects = collection.href === "/projects" ? navigation.privateProjects : [];
 
     return (
-      <div key={collection.href} className="space-y-0.5">
-        <div className="flex items-center gap-1">
+      <div key={collection.href} className="space-y-0">
+        <div className="flex items-center gap-0.5">
           {!collapsed ? (
             <ExpandButton label={collection.label} open={open} onClick={() => onToggleExpanded(key, !open)} />
           ) : null}
@@ -303,7 +303,7 @@ function SidebarContent({
           </div>
         </div>
         {open ? (
-          <div className="space-y-0.5">
+          <div className="space-y-0">
             {privateProjects.map((project) => (
               <NavLink
                 key={project.id}
@@ -336,7 +336,7 @@ function SidebarContent({
   }
 
   return (
-    <div className="flex h-full flex-col gap-4 p-3">
+    <div className="flex h-full flex-col gap-3 p-3">
       <div className="flex items-center justify-between gap-2 px-1">
         <Link href="/dashboard" className="flex min-w-0 items-center gap-2.5" title="Theme Workbench">
           <span className="flex size-8 shrink-0 items-center justify-center rounded-md bg-primary text-primary-foreground">
@@ -359,7 +359,7 @@ function SidebarContent({
         ) : null}
       </div>
 
-      <nav className="flex flex-1 flex-col gap-1 overflow-y-auto">
+      <nav className="flex flex-1 flex-col gap-0.5 overflow-y-auto">
         {TOP_ITEMS.map((item) => (
           <NavLink
             key={item.href}
