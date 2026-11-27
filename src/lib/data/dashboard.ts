@@ -1,4 +1,5 @@
 import "server-only";
+import { connection } from "next/server";
 import { requireUser } from "@/lib/auth";
 import { analyzeThemeJson, isRecord, type ThemeDocument } from "@/lib/domain/theme-json";
 import { createClient } from "@/lib/supabase/server";
@@ -61,6 +62,7 @@ function projectCard(row: {
 }
 
 export async function getDashboardData(): Promise<DashboardData> {
+  await connection();
   const user = await requireUser();
   const supabase = await createClient();
 

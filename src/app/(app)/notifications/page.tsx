@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { connection } from "next/server";
 import { requireUser } from "@/lib/auth";
 import {
   markAllNotificationsRead,
@@ -21,6 +22,7 @@ function describe(type: string, payload: Record<string, unknown>): string {
 }
 
 export default async function NotificationsPage() {
+  await connection();
   const user = await requireUser();
   const supabase = await createClient();
   const { data: notifications } = await supabase

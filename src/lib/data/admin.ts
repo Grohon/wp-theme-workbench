@@ -1,9 +1,11 @@
 import "server-only";
+import { connection } from "next/server";
 import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 
 export async function getAdminData() {
+  await connection();
   const user = await requireUser();
   if (!user.isAdmin) redirect("/dashboard");
   const supabase = await createClient();

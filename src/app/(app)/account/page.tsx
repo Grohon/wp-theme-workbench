@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { connection } from "next/server";
 import { requireUser } from "@/lib/auth";
 import {
   deleteAccount,
@@ -15,6 +16,7 @@ export const metadata: Metadata = { title: "My Account" };
 export const instant = false;
 
 export default async function AccountPage() {
+  await connection();
   const user = await requireUser();
 
   return (

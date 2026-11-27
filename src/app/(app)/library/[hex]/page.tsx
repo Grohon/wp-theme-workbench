@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { connection } from "next/server";
 import { notFound } from "next/navigation";
 import { requireUser } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
@@ -13,6 +14,7 @@ export default async function ColorDetailPage({
 }: {
   params: Promise<{ hex: string }>;
 }) {
+  await connection();
   await requireUser();
   const { hex } = await params;
   const normalized = decodeURIComponent(hex).toUpperCase();
