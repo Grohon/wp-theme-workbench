@@ -79,6 +79,8 @@ The app uses a developer-workbench visual system: cool neutral surfaces, a singl
 
 Phase 1 feature set is implemented: authentication, protected shell, folders/projects with role-based access, project workspace with Settings/Colors/JSON tabs, autosave and revisions, analyzer and import flow, global Color Library with deterministic naming and learning, notifications, activity, settings, account, and Admin Center.
 
-Phase 2 progress: WCAG contrast checker is available as a standalone page and inside the Colors tab. It reports AA/AAA normal and large-text results and suggests lightness-only foreground adjustments. Theme-to-theme comparison is available at `/compare`, comparing two projects, pasted documents, or safe HTTPS URLs with a property-level diff. The OKLab-based similarity explorer at `/similar` ranks canonical library colors by perceptual distance while keeping exact HEX identities separate.
+Phase 2 features are implemented: WCAG contrast checker, theme-to-theme comparison at `/compare`, OKLab similarity explorer at `/similar`, validation diagnostics at `/validation`, typography specimen tools at `/typography`, block-specific color editing, palette exports (CSS, SCSS, Tailwind, CSV, JSON), property-level revision comparison, and a per-device session list in Account.
 
-Not yet covered: detailed per-device session list and remaining Phase 2 features. Account settings include last sign-in, sign out other sessions, and confirmed account deletion. The JSON tab uses CodeMirror with syntax highlighting, folding, validation, and in-editor search. Revision history supports property-level comparison and restore. See `.agents/implementation-plan.md` and PRD §13.
+Account settings include last sign-in, active sessions, sign out other sessions, and confirmed account deletion. The JSON tab uses CodeMirror with syntax highlighting, folding, validation, and in-editor search.
+
+The only remaining items are product-policy decisions in PRD §15 (movement rules, deletion recovery, confidence thresholds, name-collision fallback, and revision retention). See `.agents/implementation-plan.md`.

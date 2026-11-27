@@ -2,7 +2,6 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 
@@ -17,7 +16,6 @@ type ColorRecord = {
 
 export function LibraryBrowser() {
   const [query, setQuery] = useState("");
-  const [type, setType] = useState("");
   const [colors, setColors] = useState<ColorRecord[]>([]);
   const [error, setError] = useState<string | null>(null);
 
@@ -25,7 +23,6 @@ export function LibraryBrowser() {
     const timer = window.setTimeout(() => {
       const params = new URLSearchParams();
       if (query) params.set("q", query);
-      if (type) params.set("type", type);
       void fetch(`/api/library/colors?${params.toString()}`)
         .then((response) => response.json())
         .then((payload: { colors?: ColorRecord[]; error?: string }) => {
@@ -38,7 +35,7 @@ export function LibraryBrowser() {
         .catch(() => setError("Could not load colors."));
     }, 200);
     return () => window.clearTimeout(timer);
-  }, [query, type]);
+  }, [query]);
 
   return (
     <div className="mx-auto w-full max-w-6xl space-y-5">
@@ -49,15 +46,6 @@ export function LibraryBrowser() {
           placeholder="Search name, slug, or HEX"
           className="max-w-sm"
         />
-        <Button type="button" variant={type === "" ? "default" : "outline"} onClick={() => setType("")}>
-          All
-        </Button>
-        <Button type="button" variant={type === "standard" ? "default" : "outline"} onClick={() => setType("standard")}>
-          Standard
-        </Button>
-        <Button type="button" variant={type === "descriptive" ? "default" : "outline"} onClick={() => setType("descriptive")}>
-          Descriptive
-        </Button>
       </div>
       {error ? <p className="text-sm text-destructive">{error}</p> : null}
       {colors.length === 0 ? (
@@ -73,12 +61,11 @@ export function LibraryBrowser() {
               <div className="h-16 rounded-md border" style={{ backgroundColor: color.hex }} />
               <p className="mt-3 font-medium">{color.name}</p>
               <p className="font-mono text-xs text-muted-foreground">{color.hex}</p>
-              <div className="mt-2 flex flex-wrap gap-1">
-                <Badge variant="outline">{color.naming_type}</Badge>
-                {color.review_status !== "approved" ? (
+              {color.review_status !== "approved" ? (
+                <div className="mt-2 flex flex-wrap gap-1">
                   <Badge variant="secondary">{color.review_status}</Badge>
-                ) : null}
-              </div>
+                </div>
+              ) : null}
             </Link>
           ))}
         </div>

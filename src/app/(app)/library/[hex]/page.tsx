@@ -37,7 +37,6 @@ export default async function ColorDetailPage({
         <CardContent className="space-y-4">
           <div className="h-40 rounded-lg border" style={{ backgroundColor: color.hex }} />
           <p className="text-sm">Slug: <span className="font-mono">{color.slug}</span></p>
-          <p className="text-sm">Naming type: {color.naming_type}</p>
           <p className="text-sm">Source: {color.source ?? "unknown"}</p>
           <p className="text-sm">Algorithm version: {color.algorithm_version}</p>
           <Link href={`/similar?hex=${encodeURIComponent(color.hex)}`} className="inline-block text-sm underline">

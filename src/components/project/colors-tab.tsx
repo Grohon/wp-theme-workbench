@@ -4,6 +4,9 @@ import { useState } from "react";
 import {
   getPath,
   setPath,
+  listBlockColorPaths,
+  exportPalette,
+  type ExportFormat,
   type JsonValue,
   type ThemeDocument,
 } from "@/lib/domain/theme-json";
@@ -64,15 +67,33 @@ export function ColorsTab({
     await navigator.clipboard.writeText(JSON.stringify(entries, null, 2));
   }
 
+  function downloadExport(format: ExportFormat) {
+    const text = exportPalette(document, format);
+    const blob = new Blob([text], { type: "text/plain" });
+    const url = URL.createObjectURL(blob);
+    const anchor = window.document.createElement("a");
+    anchor.href = url;
+    anchor.download = `palette.${format === "json" ? "json" : format === "csv" ? "csv" : format === "css" ? "css" : format === "scss" ? "scss" : "js"}`;
+    anchor.click();
+    URL.revokeObjectURL(url);
+  }
+
   return (
     <div className="mx-auto w-full max-w-4xl space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-sm text-muted-foreground">
           {entries.length} solid palette colors. Project names never change canonical records.
         </p>
-        <Button type="button" variant="outline" size="sm" onClick={() => void copyPalette()}>
-          Copy palette JSON
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          <Button type="button" variant="outline" size="sm" onClick={() => void copyPalette()}>
+            Copy palette JSON
+          </Button>
+          {(["css", "scss", "tailwind", "csv"] as ExportFormat[]).map((format) => (
+            <Button key={format} type="button" variant="ghost" size="sm" onClick={() => downloadExport(format)}>
+              Export {format === "tailwind" ? "Tailwind" : format.toUpperCase()}
+            </Button>
+          ))}
+        </div>
       </div>
 
       {error ? <p className="text-sm text-destructive">{error}</p> : null}
@@ -165,6 +186,32 @@ export function ColorsTab({
             </Button>
           </div>
         </div>
+      </div>
+
+      <div className="space-y-3 rounded-lg border p-4">
+        <div>
+          <h2 className="font-medium">Block-specific colors</h2>
+          <p className="text-sm text-muted-foreground">
+            Recognized color values inside block styles. Edits preserve surrounding properties.
+          </p>
+        </div>
+        {listBlockColorPaths(document).map((entry) => (
+          <div key={entry.label} className="grid gap-2 sm:grid-cols-[1fr_220px] sm:items-center">
+            <Label htmlFor={`block-${entry.label}`} className="truncate font-mono text-xs">
+              {entry.label}
+            </Label>
+            <Input
+              id={`block-${entry.label}`}
+              value={entry.value}
+              onChange={(event) =>
+                update((current) => setPath(current, entry.path, event.target.value))
+              }
+            />
+          </div>
+        ))}
+        {listBlockColorPaths(document).length === 0 ? (
+          <p className="text-sm text-muted-foreground">No block-specific colors detected.</p>
+        ) : null}
       </div>
 
       <ContrastChecker

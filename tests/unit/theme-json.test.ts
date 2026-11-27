@@ -2,11 +2,14 @@ import { describe, expect, it } from "vitest";
 import {
   compareThemes,
   analyzeThemeJson,
+  extractTypography,
+  exportPalette,
   getPath,
   mergeThemeJson,
   parseThemeJson,
   replaceThemeJson,
   setPath,
+  validateThemeJson,
   type JsonValue,
   type ThemeDocument,
 } from "@/lib/domain/theme-json";
@@ -101,5 +104,49 @@ describe("compareThemes", () => {
     expect(comparison.summary.added).toBeGreaterThan(0);
     expect(comparison.summary.updated).toBeGreaterThan(0);
     expect(comparison.summary.removed).toBeGreaterThan(0);
+  });
+});
+
+describe("validateThemeJson", () => {
+  it("reports actionable diagnostics without rejecting unknown properties", () => {
+    const diagnostics = validateThemeJson({
+      version: "three" as never,
+      customThing: true,
+      settings: {
+        layout: { contentSize: "wide" },
+        color: {
+          palette: [
+            { name: "A", slug: "same", color: "not-a-color" },
+            { name: "B", slug: "same", color: "#FFFFFF" },
+          ],
+        },
+      },
+      styles: { color: { background: "var:preset|color|missing" } },
+    } as ThemeDocument);
+
+    const codes = diagnostics.map((item) => item.code);
+    expect(codes).toContain("invalid_version");
+    expect(codes).toContain("invalid_length");
+    expect(codes).toContain("duplicate_slug");
+    expect(codes).toContain("unsupported_color");
+    expect(codes).toContain("unresolved_preset");
+    expect(codes).toContain("unknown_top_level");
+    expect(diagnostics.every((item) => item.severity !== "error")).toBe(true);
+  });
+});
+
+describe("extractTypography", () => {
+  it("returns usable specimen data", () => {
+    const spec = extractTypography(basic as ThemeDocument);
+    expect(spec.fontFamilies).toHaveLength(1);
+    expect(spec.fontSizes).toHaveLength(1);
+    expect(spec.fontFamilies[0].fontFamily).toContain("system-ui");
+  });
+});
+
+describe("exportPalette", () => {
+  it("exports CSS variables and CSV from the solid palette", () => {
+    expect(exportPalette(basic as ThemeDocument, "css")).toContain("--wp--preset--color--primary");
+    expect(exportPalette(basic as ThemeDocument, "csv")).toContain('"slug","name","hex"');
   });
 });

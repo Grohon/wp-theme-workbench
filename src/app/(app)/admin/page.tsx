@@ -63,7 +63,7 @@ export default async function AdminPage() {
                 <span className="h-6 w-6 rounded border" style={{ backgroundColor: color.hex }} />
                 <div>
                   <p>{color.name} <span className="font-mono text-xs text-muted-foreground">{color.hex}</span></p>
-                  <p className="text-xs text-muted-foreground">{color.naming_type} · {color.algorithm_version}</p>
+                  <p className="text-xs text-muted-foreground">{color.algorithm_version}</p>
                 </div>
               </div>
               <div className="flex items-center gap-2">
