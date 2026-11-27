@@ -1,27 +1,30 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import {
-  createProject,
-  deleteProject,
-  duplicateProject,
-  moveProject,
-  renameProject,
-} from "@/lib/actions/projects";
+import { createProject } from "@/lib/actions/projects";
 import { getProjectsData } from "@/lib/data/projects";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Badge } from "@/components/ui/badge";
 import {
   Card,
   CardContent,
+  CardAction,
   CardDescription,
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { ProjectCardMenu } from "@/components/project/project-card-menu";
 
 export const metadata: Metadata = { title: "My Projects" };
 export const instant = false;
+
+function formatDate(value: string): string {
+  return new Date(value).toLocaleDateString(undefined, {
+    year: "numeric",
+    month: "short",
+    day: "numeric",
+  });
+}
 
 export default async function ProjectsPage() {
   const data = await getProjectsData();
@@ -74,7 +77,7 @@ export default async function ProjectsPage() {
         ) : (
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {data.projects.map((project) => (
-              <Card key={project.id}>
+              <Card key={project.id} className="group/project">
                 <CardHeader>
                   <CardTitle className="text-base">
                     <Link href={`/projects/${project.id}`} className="hover:underline">
@@ -82,49 +85,20 @@ export default async function ProjectsPage() {
                     </Link>
                   </CardTitle>
                   <CardDescription>
-                    {project.folderName ?? "My Projects"} · {project.colorCount} colors
+                    {project.folderName ?? "My Projects"} · {project.colorCount} colors ·{" "}
+                    {project.fontFamilyCount} fonts
                   </CardDescription>
+                  <CardAction>
+                    <ProjectCardMenu
+                      project={project}
+                      folders={data.folders.map((folder) => ({ id: folder.id, name: folder.name }))}
+                    />
+                  </CardAction>
                 </CardHeader>
-                <CardContent className="space-y-4">
-                  <form action={renameProject} className="space-y-2">
-                    <input type="hidden" name="projectId" value={project.id} />
-                    <Label htmlFor={`rename-${project.id}`}>Rename</Label>
-                    <div className="flex gap-2">
-                      <Input id={`rename-${project.id}`} name="name" defaultValue={project.name} required />
-                      <Button type="submit" size="sm" variant="outline">Save</Button>
-                    </div>
-                  </form>
-                  <form action={moveProject} className="space-y-2">
-                    <input type="hidden" name="projectId" value={project.id} />
-                    <Label htmlFor={`move-${project.id}`}>Move to</Label>
-                    <div className="flex gap-2">
-                      <select
-                        id={`move-${project.id}`}
-                        name="folderId"
-                        defaultValue={project.folderId ?? ""}
-                        className="h-8 flex-1 rounded-md border bg-background px-2 text-sm"
-                      >
-                        <option value="">My Projects</option>
-                        {data.folders.map((folder) => (
-                          <option key={folder.id} value={folder.id}>
-                            {folder.name}
-                          </option>
-                        ))}
-                      </select>
-                      <Button type="submit" size="sm" variant="outline">Move</Button>
-                    </div>
-                  </form>
-                  <div className="flex flex-wrap gap-2">
-                    <form action={duplicateProject}>
-                      <input type="hidden" name="projectId" value={project.id} />
-                      <Button type="submit" size="sm" variant="secondary">Duplicate</Button>
-                    </form>
-                    <form action={deleteProject}>
-                      <input type="hidden" name="projectId" value={project.id} />
-                      <Button type="submit" size="sm" variant="destructive">Delete</Button>
-                    </form>
-                    <Badge variant="outline">{project.fontFamilyCount} fonts</Badge>
-                  </div>
+                <CardContent>
+                  <p className="text-xs text-muted-foreground" data-tabular>
+                    Updated {formatDate(project.updatedAt)}
+                  </p>
                 </CardContent>
               </Card>
             ))}
