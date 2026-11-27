@@ -15,7 +15,6 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
-import { ContrastChecker } from "@/components/color/contrast-checker";
 
 type UpdateFn = (mutate: (document: ThemeDocument) => ThemeDocument) => void;
 
@@ -214,12 +213,6 @@ export function ColorsTab({
         ) : null}
       </div>
 
-      <ContrastChecker
-        palette={entries.map((entry) => ({
-          name: typeof entry.name === "string" ? entry.name : entry.color,
-          color: entry.color,
-        }))}
-      />
     </div>
   );
 }
