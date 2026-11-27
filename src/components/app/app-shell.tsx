@@ -12,6 +12,7 @@ import {
   ChevronRight,
   Contrast,
   FileCheck2,
+  FileJson,
   Folder,
   GitCompareArrows,
   LayoutDashboard,
@@ -161,8 +162,8 @@ function NavLink({
         "h-7 w-full justify-start",
         active && "bg-primary/10 text-foreground hover:bg-primary/15",
         collapsed && "justify-center px-0",
-        depth > 0 && "h-6 pl-7 text-xs",
-        depth > 1 && "pl-10",
+        depth > 0 && "h-6 pl-4 text-xs",
+        depth > 1 && "pl-6",
       )}
       onClick={onNavigate}
     >
@@ -224,6 +225,7 @@ function FolderBranch({
             active={isActive(pathname, `/folders/${folder.id}`)}
             collapsed={collapsed}
             depth={1}
+            icon={Folder}
             onNavigate={onNavigate}
           />
         </div>
@@ -241,6 +243,7 @@ function FolderBranch({
                 active={isActive(pathname, `/projects/${project.id}`)}
                 collapsed={collapsed}
                 depth={2}
+                icon={FileJson}
                 onNavigate={onNavigate}
               />
             ))
@@ -312,6 +315,7 @@ function SidebarContent({
                 active={isActive(pathname, `/projects/${project.id}`)}
                 collapsed={collapsed}
                 depth={2}
+                icon={FileJson}
                 onNavigate={onNavigate}
               />
             ))}

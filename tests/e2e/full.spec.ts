@@ -16,6 +16,22 @@ async function login(page: Page) {
   await page.getByRole("heading", { name: "Workspace overview" }).waitFor();
 }
 
+async function deleteProjectByName(page: Page, name: string) {
+  await page.goto("/projects");
+  const card = page.locator("div[data-slot='card']").filter({ hasText: name }).first();
+  await card.getByRole("link", { name }).waitFor();
+  const href = await card.getByRole("link", { name }).getAttribute("href");
+  const id = href?.split("/").pop();
+  expect(id).toBeTruthy();
+  const response = await page.evaluate(async (projectId) => {
+    const result = await fetch(`/api/projects/${projectId}`, { method: "DELETE" });
+    return result.ok;
+  }, id!);
+  expect(response).toBe(true);
+  await page.reload();
+  await expect(page.getByRole("link", { name })).toHaveCount(0);
+}
+
 async function expectNoOverflow(page: Page) {
   const result = await page.evaluate(() => ({
     scrollWidth: document.documentElement.scrollWidth,
@@ -195,6 +211,7 @@ test("folder and project lifecycle via context menu", async ({ page }) => {
   await page.getByRole("menuitem", { name: "Delete" }).click();
   await dialog.getByRole("button", { name: "Delete" }).click();
   await expect(page.getByRole("link", { name: `${renamed} (Copy)` })).toHaveCount(0);
+  await deleteProjectByName(page, renamed);
 
   await page.goto("/folders");
   const folderCard = page.locator("div[data-slot='card']").filter({ hasText: folderName }).first();
@@ -233,6 +250,7 @@ test("project editor: settings, colors, JSON, autosave, revisions", async ({ pag
   await page.locator("summary", { hasText: "Revision history" }).click();
   await page.getByRole("button", { name: "Compare" }).first().click();
   await page.getByText(/Changes from revision/).waitFor();
+  await deleteProjectByName(page, projectName);
 });
 
 test("analysis, import, color tools, and diagnostics", async ({ page }) => {
@@ -251,9 +269,10 @@ test("analysis, import, color tools, and diagnostics", async ({ page }) => {
   await page.getByRole("button", { name: "Analyze" }).click();
   await page.getByText("Analysis", { exact: true }).waitFor();
 
+  const importName = `E2E Import ${suffix}`;
   await page.goto("/import");
   await page.fill("#import-json", json);
-  await page.fill("#import-name", `E2E Import ${suffix}`);
+  await page.fill("#import-name", importName);
   await page.getByRole("button", { name: "Preview changes" }).click();
   await page.getByText("Review", { exact: true }).waitFor();
   await page.getByRole("button", { name: "Import", exact: true }).click();
@@ -292,6 +311,7 @@ test("analysis, import, color tools, and diagnostics", async ({ page }) => {
   await page.locator("select").selectOption({ label: "Demo Theme" });
   await page.getByRole("button", { name: "Preview typography" }).click();
   await page.getByText("Font families").waitFor();
+  await deleteProjectByName(page, importName);
 });
 
 test("settings, account, notifications, and admin access", async ({ page }) => {
