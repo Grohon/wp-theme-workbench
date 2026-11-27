@@ -40,8 +40,13 @@ async function assertSafeUrl(rawUrl: string): Promise<URL> {
   if (url.protocol !== "https:") throw new Error("Only HTTPS URLs are allowed.");
   if (url.username || url.password) throw new Error("Credentials in URLs are not allowed.");
 
-  const addresses = await lookup(url.hostname, { all: true });
-  if (addresses.length === 0) throw new Error("URL host could not be resolved.");
+  let addresses;
+  try {
+    addresses = await lookup(url.hostname, { all: true });
+  } catch {
+    throw new Error(`Could not resolve host "${url.hostname}". Check the URL and try again.`);
+  }
+  if (addresses.length === 0) throw new Error(`Could not resolve host "${url.hostname}".`);
   for (const { address } of addresses) {
     const version = isIP(address);
     if (version === 4 && isBlockedIpv4(address)) throw new Error("URL resolves to a private network address.");
@@ -56,11 +61,17 @@ export async function fetchSafeJson(rawUrl: string): Promise<string> {
 
   for (let redirects = 0; redirects <= MAX_REDIRECTS; redirects += 1) {
     const url = await assertSafeUrl(current);
-    const response = await fetch(url, {
-      redirect: "manual",
-      signal: AbortSignal.timeout(10_000),
-      headers: { Accept: "application/json, text/plain" },
-    });
+    let response: Response;
+    try {
+      response = await fetch(url, {
+        redirect: "manual",
+        signal: AbortSignal.timeout(10_000),
+        headers: { Accept: "application/json, text/plain" },
+      });
+    } catch (error) {
+      const detail = error instanceof Error ? error.message : "network error";
+      throw new Error(`Could not fetch URL: ${detail}`);
+    }
 
     if (response.status >= 300 && response.status < 400) {
       const location = response.headers.get("location");
