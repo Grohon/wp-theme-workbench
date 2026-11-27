@@ -4,6 +4,7 @@ import {
   analyzeThemeJson,
   extractTypography,
   exportPalette,
+  previewTheme,
   getPath,
   mergeThemeJson,
   parseThemeJson,
@@ -148,5 +149,16 @@ describe("exportPalette", () => {
   it("exports CSS variables and CSV from the solid palette", () => {
     expect(exportPalette(basic as ThemeDocument, "css")).toContain("--wp--preset--color--primary");
     expect(exportPalette(basic as ThemeDocument, "csv")).toContain('"slug","name","hex"');
+  });
+});
+
+describe("previewTheme", () => {
+  it("extracts document details for import preview", () => {
+    const preview = previewTheme(complex as ThemeDocument);
+    expect(preview.palette).toHaveLength(2);
+    expect(preview.gradients).toHaveLength(1);
+    expect(preview.duotone).toHaveLength(1);
+    expect(preview.fontFamilies).toHaveLength(1);
+    expect(preview.layout.widthDifferencePx).toBe(672);
   });
 });

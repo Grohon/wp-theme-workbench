@@ -3,6 +3,7 @@ import { z } from "zod";
 import {
   mergeThemeJson,
   parseThemeJson,
+  previewTheme,
   replaceThemeJson,
   type ThemeDocument,
 } from "@/lib/domain/theme-json";
@@ -44,7 +45,8 @@ export async function POST(request: Request) {
     return NextResponse.json({
       document: imported,
       diff: [],
-      summary: { added: Object.keys(imported).length, updated: 0, preserved: 0, removed: 0 },
+      summary: { added: 0, updated: 0, preserved: 0, removed: 0 },
+      theme: previewTheme(imported),
     });
   }
 
@@ -74,5 +76,10 @@ export async function POST(request: Request) {
   const summary = { added: 0, updated: 0, preserved: 0, removed: 0 };
   for (const entry of outcome.diff) summary[entry.kind] += 1;
 
-  return NextResponse.json({ document: outcome.document, diff: outcome.diff, summary });
+  return NextResponse.json({
+    document: outcome.document,
+    diff: outcome.diff,
+    summary,
+    theme: previewTheme(imported),
+  });
 }

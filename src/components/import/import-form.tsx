@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import type { ThemeDocument } from "@/lib/domain/theme-json";
+import type { ThemeDocument, ThemePreview } from "@/lib/domain/theme-json";
 import type { DiffEntry, DiffKind } from "@/lib/domain/theme-json";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -20,6 +20,7 @@ type Preview = {
   document: ThemeDocument;
   diff: DiffEntry[];
   summary: Record<DiffKind, number>;
+  theme: ThemePreview;
 };
 
 export function ImportForm({
@@ -221,27 +222,129 @@ export function ImportForm({
       {error ? <p className="text-sm text-destructive">{error}</p> : null}
 
       {preview ? (
-        <Card>
-          <CardHeader>
-            <CardTitle>Review</CardTitle>
-            <CardDescription>
-              {preview.summary.added} added · {preview.summary.updated} updated ·{" "}
-              {preview.summary.preserved} preserved · {preview.summary.removed} removed
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-2">
-            {preview.diff.length === 0 ? (
-              <p className="text-sm text-muted-foreground">No changes reported.</p>
-            ) : (
-              preview.diff.map((entry, index) => (
-                <div key={index} className="flex flex-wrap items-center gap-2 rounded-md border px-3 py-2 text-sm">
-                  <Badge variant="outline">{entry.kind}</Badge>
-                  <span className="font-mono text-xs">{entry.path}</span>
+        <>
+          <Card>
+            <CardHeader>
+              <CardTitle>Imported theme</CardTitle>
+              <CardDescription>
+                Extracted from the document itself, before anything is committed.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-5">
+              <div className="grid gap-3 sm:grid-cols-3" data-tabular>
+                <div>
+                  <p className="text-xs text-muted-foreground">Theme</p>
+                  <p className="font-medium">{preview.theme.title ?? "Untitled"}</p>
                 </div>
-              ))
-            )}
-          </CardContent>
-        </Card>
+                <div>
+                  <p className="text-xs text-muted-foreground">Schema version</p>
+                  <p className="font-medium">{preview.theme.version ?? "Not detected"}</p>
+                </div>
+                <div>
+                  <p className="text-xs text-muted-foreground">Layout</p>
+                  <p className="font-medium">
+                    {preview.theme.layout.contentSize ?? "n/a"} /{" "}
+                    {preview.theme.layout.wideSize ?? "n/a"}
+                  </p>
+                </div>
+              </div>
+
+              <div>
+                <p className="mb-2 text-sm font-medium">
+                  Solid palette · {preview.theme.palette.length} colors
+                </p>
+                {preview.theme.palette.length === 0 ? (
+                  <p className="text-sm text-muted-foreground">No solid palette entries.</p>
+                ) : (
+                  <div className="grid gap-2 sm:grid-cols-2">
+                    {preview.theme.palette.map((entry, index) => (
+                      <div key={index} className="flex items-center gap-2 rounded-md border px-3 py-2">
+                        <span
+                          className="size-6 shrink-0 rounded border"
+                          style={{ backgroundColor: entry.normalized ?? entry.color }}
+                        />
+                        <span className="min-w-0 flex-1 truncate text-sm">{entry.name || entry.slug}</span>
+                        <span className="font-mono text-xs text-muted-foreground">
+                          {entry.normalized ?? entry.color}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div>
+                  <p className="mb-2 text-sm font-medium">
+                    Typography · {preview.theme.fontFamilies.length} families ·{" "}
+                    {preview.theme.fontSizes.length} sizes
+                  </p>
+                  <ul className="space-y-1 text-sm text-muted-foreground">
+                    {preview.theme.fontFamilies.map((entry, index) => (
+                      <li key={index}>{entry.name || entry.slug}: {entry.fontFamily || "—"}</li>
+                    ))}
+                    {preview.theme.fontSizes.map((entry, index) => (
+                      <li key={`size-${index}`}>{entry.name || entry.slug}: {entry.size || "—"}</li>
+                    ))}
+                    {preview.theme.fontWeights.map((entry, index) => (
+                      <li key={`weight-${index}`}>{entry.name}: {entry.weight}</li>
+                    ))}
+                    {preview.theme.fontFamilies.length +
+                      preview.theme.fontSizes.length +
+                      preview.theme.fontWeights.length === 0 ? <li>None defined.</li> : null}
+                  </ul>
+                </div>
+                <div>
+                  <p className="mb-2 text-sm font-medium">Color structures</p>
+                  <ul className="space-y-1 text-sm text-muted-foreground" data-tabular>
+                    <li>{preview.theme.gradients.length} gradients</li>
+                    <li>{preview.theme.duotone.length} duotone definitions</li>
+                    <li>{preview.theme.spacingSizes} spacing presets</li>
+                    <li>{preview.theme.blockStyleColorOccurrences} block-style color values</li>
+                  </ul>
+                </div>
+              </div>
+
+              {preview.theme.warnings.length > 0 ? (
+                <div>
+                  <p className="mb-2 text-sm font-medium">Informational warnings</p>
+                  <ul className="list-disc space-y-1 pl-5 text-sm text-muted-foreground">
+                    {preview.theme.warnings.map((warning, index) => (
+                      <li key={index}>{warning}</li>
+                    ))}
+                  </ul>
+                </div>
+              ) : null}
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle>Review</CardTitle>
+              <CardDescription>
+                {mode === "create"
+                  ? "New document — no existing project to compare."
+                  : `${preview.summary.added} added · ${preview.summary.updated} updated · ${preview.summary.preserved} preserved · ${preview.summary.removed} removed`}
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-2">
+              {mode === "create" ? (
+                <p className="text-sm text-muted-foreground">
+                  Importing will create a new project with the theme details shown above.
+                </p>
+              ) : preview.diff.length === 0 ? (
+                <p className="text-sm text-muted-foreground">No property changes reported.</p>
+              ) : (
+                preview.diff.map((entry, index) => (
+                  <div key={index} className="flex flex-wrap items-center gap-2 rounded-md border px-3 py-2 text-sm">
+                    <Badge variant="outline">{entry.kind}</Badge>
+                    <span className="font-mono text-xs">{entry.path}</span>
+                  </div>
+                ))
+              )}
+            </CardContent>
+          </Card>
+        </>
       ) : null}
     </div>
   );
