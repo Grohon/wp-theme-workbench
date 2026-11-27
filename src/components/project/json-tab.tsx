@@ -8,12 +8,15 @@ import { EditorView, keymap } from "@codemirror/view";
 import { githubDark } from "@uiw/codemirror-theme-github";
 import { parseThemeJson, type ThemeDocument } from "@/lib/domain/theme-json";
 import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
 
 const CodeMirror = dynamic(() => import("@uiw/react-codemirror"), {
   ssr: false,
   loading: () => (
-    <div className="h-[60vh] w-full rounded-lg border bg-muted/30 p-4 text-sm text-muted-foreground">
-      Loading editor...
+    <div className="h-[60vh] w-full space-y-3 rounded-lg border bg-muted/30 p-4" role="status" aria-label="Loading JSON editor">
+      {Array.from({ length: 12 }).map((_, index) => (
+        <Skeleton key={index} className="h-3" style={{ width: `${35 + ((index * 13) % 55)}%` }} />
+      ))}
     </div>
   ),
 });
