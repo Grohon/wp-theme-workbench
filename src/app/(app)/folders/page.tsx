@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import {
   createFolder,
   deleteFolder,
@@ -91,7 +92,11 @@ export default async function FoldersPage() {
                   <CardHeader>
                     <div className="flex items-start justify-between gap-3">
                       <div>
-                        <CardTitle className="text-base">{folder.name}</CardTitle>
+                        <CardTitle className="text-base">
+                          <Link href={`/folders/${folder.id}`} className="hover:underline">
+                            {folder.name}
+                          </Link>
+                        </CardTitle>
                         <CardDescription>
                           {folder.projectCount} projects · Owner: {folder.ownerName ?? "Unknown"}
                         </CardDescription>

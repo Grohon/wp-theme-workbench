@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { respondToInvitation } from "@/lib/actions/folders";
 import { getFoldersData } from "@/lib/data/folders";
 import { Button } from "@/components/ui/button";
@@ -60,7 +61,11 @@ export default async function SharedPage() {
             {shared.map((folder) => (
               <Card key={folder.id}>
                 <CardHeader>
-                  <CardTitle className="text-base">{folder.name}</CardTitle>
+                  <CardTitle className="text-base">
+                    <Link href={`/folders/${folder.id}`} className="hover:underline">
+                      {folder.name}
+                    </Link>
+                  </CardTitle>
                   <CardDescription>Owner: {folder.ownerName ?? "Unknown"}</CardDescription>
                 </CardHeader>
                 <CardContent className="flex items-center justify-between text-sm text-muted-foreground">

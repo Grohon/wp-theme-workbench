@@ -44,7 +44,11 @@ function FolderGrid({ folders, emptyLabel }: { folders: FolderCard[]; emptyLabel
       {folders.map((folder) => (
         <Card key={folder.id} className="transition-colors hover:border-primary/40">
           <CardHeader>
-            <CardTitle className="text-base">{folder.name}</CardTitle>
+            <CardTitle className="text-base">
+              <Link href={`/folders/${folder.id}`} className="hover:underline">
+                {folder.name}
+              </Link>
+            </CardTitle>
             <CardDescription>
               {folder.projectCount} projects · {folder.memberCount} members
             </CardDescription>

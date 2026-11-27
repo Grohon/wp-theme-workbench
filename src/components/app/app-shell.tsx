@@ -7,6 +7,7 @@ import {
   Bell,
   Blend,
   Braces,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   Contrast,
@@ -22,6 +23,7 @@ import {
   X,
 } from "lucide-react";
 import { signOut } from "@/lib/actions/auth";
+import type { NavigationData, SidebarFolder, SidebarProject } from "@/lib/data/navigation";
 import type { AppUser } from "@/lib/user";
 import { userDisplayName } from "@/lib/user";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -36,16 +38,23 @@ import {
 import { cn } from "@/lib/utils";
 
 type NavItem = {
+  id?: string;
   href: string;
   label: string;
   icon: typeof Bell;
 };
 
-const NAV_ITEMS: NavItem[] = [
+const TOP_ITEMS: NavItem[] = [
   { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
-  { href: "/projects", label: "My Projects", icon: Folder },
-  { href: "/folders", label: "My Folders", icon: Folder },
-  { href: "/shared", label: "Shared with me", icon: Share2 },
+];
+
+const COLLECTIONS: NavItem[] = [
+  { id: "projects", href: "/projects", label: "My Projects", icon: Folder },
+  { id: "folders", href: "/folders", label: "My Folders", icon: Folder },
+  { id: "shared", href: "/shared", label: "Shared with me", icon: Share2 },
+];
+
+const BOTTOM_ITEMS: NavItem[] = [
   { href: "/library", label: "Color Library", icon: Palette },
   { href: "/contrast", label: "Contrast Checker", icon: Contrast },
   { href: "/compare", label: "Compare themes", icon: GitCompareArrows },
@@ -54,6 +63,8 @@ const NAV_ITEMS: NavItem[] = [
   { href: "/settings", label: "Settings", icon: SettingsIcon },
   { href: "/account", label: "My Account", icon: UserRound },
 ];
+
+const ADMIN_ITEM: NavItem = { href: "/admin", label: "Admin Center", icon: Shield };
 
 const sidebarListeners = new Set<() => void>();
 
@@ -77,6 +88,27 @@ function setSidebarCollapsed(value: boolean) {
   for (const listener of sidebarListeners) listener();
 }
 
+function getExpandedSnapshot() {
+  if (typeof window === "undefined") return "{}";
+  return window.localStorage.getItem("sidebar-expanded") ?? "{}";
+}
+
+function getServerExpandedSnapshot() {
+  return "{}";
+}
+
+function setExpanded(key: string, value: boolean) {
+  let current: Record<string, boolean> = {};
+  try {
+    current = JSON.parse(getExpandedSnapshot()) as Record<string, boolean>;
+  } catch {
+    current = {};
+  }
+  current[key] = value;
+  window.localStorage.setItem("sidebar-expanded", JSON.stringify(current));
+  for (const listener of sidebarListeners) listener();
+}
+
 function initials(name: string): string {
   const parts = name.trim().split(/\s+/).filter(Boolean);
   if (parts.length === 0) return "?";
@@ -86,71 +118,259 @@ function initials(name: string): string {
     .join("");
 }
 
+function isActive(pathname: string, href: string) {
+  return pathname === href || pathname.startsWith(`${href}/`);
+}
+
+function NavLink({
+  href,
+  label,
+  active,
+  collapsed,
+  depth = 0,
+  icon: Icon,
+  onNavigate,
+}: {
+  href: string;
+  label: string;
+  active: boolean;
+  collapsed: boolean;
+  depth?: number;
+  icon?: typeof Bell;
+  onNavigate?: () => void;
+}) {
+  return (
+    <Link
+      href={href}
+      title={collapsed ? label : undefined}
+      className={cn(
+        buttonVariants({ variant: active ? "secondary" : "ghost" }),
+        "w-full justify-start",
+        active && "bg-primary/10 text-foreground hover:bg-primary/15",
+        collapsed && "justify-center px-0",
+        depth > 0 && "h-7 pl-7 text-xs",
+        depth > 1 && "pl-10",
+      )}
+      onClick={onNavigate}
+    >
+      {Icon ? <Icon className={cn("size-4", active && "text-primary")} /> : null}
+      {!collapsed ? <span className="truncate">{label}</span> : null}
+    </Link>
+  );
+}
+
+function ExpandButton({
+  label,
+  open,
+  onClick,
+}: {
+  label: string;
+  open: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      aria-label={`${open ? "Collapse" : "Expand"} ${label}`}
+      onClick={onClick}
+      className="flex size-6 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
+    >
+      {open ? <ChevronDown className="size-3.5" /> : <ChevronRight className="size-3.5" />}
+    </button>
+  );
+}
+
+function FolderBranch({
+  folder,
+  expanded,
+  onToggle,
+  pathname,
+  collapsed,
+  onNavigate,
+}: {
+  folder: SidebarFolder;
+  expanded: Record<string, boolean>;
+  onToggle: (key: string, value: boolean) => void;
+  pathname: string;
+  collapsed: boolean;
+  onNavigate?: () => void;
+}) {
+  const key = `folder:${folder.id}`;
+  const open = Boolean(expanded[key]) && !collapsed;
+
+  return (
+    <div className="space-y-0.5">
+      <div className="flex items-center gap-1">
+        {!collapsed ? (
+          <ExpandButton label={folder.name} open={open} onClick={() => onToggle(key, !open)} />
+        ) : null}
+        <div className="min-w-0 flex-1">
+          <NavLink
+            href={`/folders/${folder.id}`}
+            label={folder.name}
+            active={isActive(pathname, `/folders/${folder.id}`)}
+            collapsed={collapsed}
+            depth={1}
+            onNavigate={onNavigate}
+          />
+        </div>
+      </div>
+      {open ? (
+        <div className="space-y-0.5">
+          {folder.projects.length === 0 ? (
+            <p className="pl-14 text-[11px] text-muted-foreground">No projects</p>
+          ) : (
+            folder.projects.map((project: SidebarProject) => (
+              <NavLink
+                key={project.id}
+                href={`/projects/${project.id}`}
+                label={project.name}
+                active={isActive(pathname, `/projects/${project.id}`)}
+                collapsed={collapsed}
+                depth={2}
+                onNavigate={onNavigate}
+              />
+            ))
+          )}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
 function SidebarContent({
   collapsed,
-  items,
+  navigation,
+  isAdmin,
   pathname,
   user,
+  expanded,
+  onToggleExpanded,
   onToggle,
   onNavigate,
 }: {
   collapsed: boolean;
-  items: NavItem[];
+  navigation: NavigationData;
+  isAdmin: boolean;
   pathname: string;
   user: AppUser;
-  onToggle: () => void;
+  expanded: Record<string, boolean>;
+  onToggleExpanded: (key: string, value: boolean) => void;
+  onToggle?: () => void;
   onNavigate?: () => void;
 }) {
+  const bottomItems = isAdmin ? [...BOTTOM_ITEMS, ADMIN_ITEM] : BOTTOM_ITEMS;
+
+  function renderCollection(collection: NavItem) {
+    const key = `section:${collection.id ?? collection.href}`;
+    const open = Boolean(expanded[key]) && !collapsed;
+    const folders =
+      collection.href === "/folders"
+        ? navigation.ownedFolders
+        : collection.href === "/shared"
+          ? navigation.sharedFolders
+          : [];
+    const privateProjects = collection.href === "/projects" ? navigation.privateProjects : [];
+
+    return (
+      <div key={collection.href} className="space-y-0.5">
+        <div className="flex items-center gap-1">
+          {!collapsed ? (
+            <ExpandButton label={collection.label} open={open} onClick={() => onToggleExpanded(key, !open)} />
+          ) : null}
+          <div className="min-w-0 flex-1">
+            <NavLink
+              href={collection.href}
+              label={collection.label}
+              active={isActive(pathname, collection.href) && !isActive(pathname, "/folders/") && !isActive(pathname, "/projects/")}
+              collapsed={collapsed}
+              icon={collection.icon}
+              onNavigate={onNavigate}
+            />
+          </div>
+        </div>
+        {open ? (
+          <div className="space-y-0.5">
+            {privateProjects.map((project) => (
+              <NavLink
+                key={project.id}
+                href={`/projects/${project.id}`}
+                label={project.name}
+                active={isActive(pathname, `/projects/${project.id}`)}
+                collapsed={collapsed}
+                depth={2}
+                onNavigate={onNavigate}
+              />
+            ))}
+            {folders.map((folder) => (
+              <FolderBranch
+                key={folder.id}
+                folder={folder}
+                expanded={expanded}
+                onToggle={onToggleExpanded}
+                pathname={pathname}
+                collapsed={collapsed}
+                onNavigate={onNavigate}
+              />
+            ))}
+            {privateProjects.length === 0 && folders.length === 0 ? (
+              <p className="pl-14 text-[11px] text-muted-foreground">Empty</p>
+            ) : null}
+          </div>
+        ) : null}
+      </div>
+    );
+  }
+
   return (
     <div className="flex h-full flex-col gap-4 p-3">
       <div className="flex items-center justify-between gap-2 px-1">
-        <Link
-          href="/dashboard"
-          className="flex min-w-0 items-center gap-2.5"
-          title="Theme Workbench"
-        >
+        <Link href="/dashboard" className="flex min-w-0 items-center gap-2.5" title="Theme Workbench">
           <span className="flex size-8 shrink-0 items-center justify-center rounded-md bg-primary text-primary-foreground">
             <Braces className="size-4" />
           </span>
           {!collapsed ? (
-            <span className="truncate text-sm font-semibold tracking-tight">
-              Theme Workbench
-            </span>
+            <span className="truncate text-sm font-semibold tracking-tight">Theme Workbench</span>
           ) : null}
         </Link>
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon-sm"
-          aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-          onClick={onToggle}
-        >
-          {collapsed ? <ChevronRight /> : <ChevronLeft />}
-        </Button>
+        {onToggle ? (
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+            onClick={onToggle}
+          >
+            {collapsed ? <ChevronRight /> : <ChevronLeft />}
+          </Button>
+        ) : null}
       </div>
 
-      <nav className="flex flex-1 flex-col gap-1">
-        {items.map((item) => {
-          const Icon = item.icon;
-          const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
-          return (
-            <Link
-              key={item.href}
-              href={item.href}
-              title={collapsed ? item.label : undefined}
-              className={cn(
-                buttonVariants({ variant: active ? "secondary" : "ghost" }),
-                "w-full justify-start",
-                active && "bg-primary/10 text-foreground hover:bg-primary/15",
-                collapsed && "justify-center px-0",
-              )}
-              onClick={onNavigate}
-            >
-              <Icon className={active ? "text-primary" : undefined} />
-              {!collapsed ? <span className="truncate">{item.label}</span> : null}
-            </Link>
-          );
-        })}
+      <nav className="flex flex-1 flex-col gap-1 overflow-y-auto">
+        {TOP_ITEMS.map((item) => (
+          <NavLink
+            key={item.href}
+            href={item.href}
+            label={item.label}
+            active={isActive(pathname, item.href)}
+            collapsed={collapsed}
+            icon={item.icon}
+            onNavigate={onNavigate}
+          />
+        ))}
+        {COLLECTIONS.map(renderCollection)}
+        <div className="my-1 border-t" />
+        {bottomItems.map((item) => (
+          <NavLink
+            key={item.href}
+            href={item.href}
+            label={item.label}
+            active={isActive(pathname, item.href)}
+            collapsed={collapsed}
+            icon={item.icon}
+            onNavigate={onNavigate}
+          />
+        ))}
       </nav>
 
       <div className="space-y-2 border-t pt-3">
@@ -160,9 +380,7 @@ function SidebarContent({
           </span>
           {!collapsed ? (
             <span className="min-w-0">
-              <span className="block truncate text-xs font-medium">
-                {userDisplayName(user)}
-              </span>
+              <span className="block truncate text-xs font-medium">{userDisplayName(user)}</span>
               <span className="block truncate text-[11px] text-muted-foreground" title={user.email}>
                 {user.email}
               </span>
@@ -185,9 +403,11 @@ function SidebarContent({
 
 export function AppShell({
   user,
+  navigation,
   children,
 }: {
   user: AppUser;
+  navigation: NavigationData;
   children: React.ReactNode;
 }) {
   const pathname = usePathname();
@@ -197,9 +417,22 @@ export function AppShell({
     getSidebarSnapshot,
     getServerSidebarSnapshot,
   );
+  const expandedRaw = useSyncExternalStore(
+    subscribeToSidebar,
+    getExpandedSnapshot,
+    getServerExpandedSnapshot,
+  );
   const [mobileOpen, setMobileOpen] = useState(false);
   const [commandOpen, setCommandOpen] = useState(false);
   const [query, setQuery] = useState("");
+
+  const expanded = useMemo(() => {
+    try {
+      return JSON.parse(expandedRaw) as Record<string, boolean>;
+    } catch {
+      return {};
+    }
+  }, [expandedRaw]);
 
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
@@ -212,24 +445,42 @@ export function AppShell({
     return () => window.removeEventListener("keydown", onKeyDown);
   }, []);
 
-  const items = useMemo(() => {
-    const all = [...NAV_ITEMS];
-    if (user.isAdmin) {
-      all.push({ href: "/admin", label: "Admin Center", icon: Shield });
-    }
-    return all;
+  const allItems = useMemo(() => {
+    const items = [...TOP_ITEMS, ...COLLECTIONS, ...BOTTOM_ITEMS];
+    if (user.isAdmin) items.push(ADMIN_ITEM);
+    return items;
   }, [user.isAdmin]);
 
-  const commandItems = useMemo(() => {
+  const commandEntries = useMemo(() => {
+    const entries = allItems.map((item) => ({ href: item.href, label: item.label }));
+    for (const folder of [...navigation.ownedFolders, ...navigation.sharedFolders]) {
+      entries.push({ href: `/folders/${folder.id}`, label: folder.name });
+      for (const project of folder.projects) {
+        entries.push({ href: `/projects/${project.id}`, label: project.name });
+      }
+    }
+    for (const project of navigation.privateProjects) {
+      entries.push({ href: `/projects/${project.id}`, label: project.name });
+    }
     const normalized = query.trim().toLowerCase();
-    if (!normalized) return items;
-    return items.filter((item) => item.label.toLowerCase().includes(normalized));
-  }, [items, query]);
+    if (!normalized) return entries.slice(0, 20);
+    return entries.filter((entry) => entry.label.toLowerCase().includes(normalized)).slice(0, 20);
+  }, [allItems, navigation, query]);
 
-  const currentLabel =
-    items.find(
-      (item) => pathname === item.href || pathname.startsWith(`${item.href}/`),
-    )?.label ?? "Workspace";
+  const currentLabel = useMemo(() => {
+    const match = allItems.find((item) => isActive(pathname, item.href));
+    if (match && !pathname.startsWith("/folders/") && !pathname.startsWith("/projects/")) {
+      return match.label;
+    }
+    const folder = [...navigation.ownedFolders, ...navigation.sharedFolders].find((item) =>
+      isActive(pathname, `/folders/${item.id}`),
+    );
+    if (folder) return folder.name;
+    const project = [...navigation.privateProjects, ...navigation.ownedFolders.flatMap((item) => item.projects), ...navigation.sharedFolders.flatMap((item) => item.projects)].find(
+      (item) => isActive(pathname, `/projects/${item.id}`),
+    );
+    return project?.name ?? "Workspace";
+  }, [allItems, navigation, pathname]);
 
   return (
     <div className="flex min-h-full">
@@ -242,9 +493,12 @@ export function AppShell({
         <div className="sticky top-0 h-screen">
           <SidebarContent
             collapsed={collapsed}
-            items={items}
+            navigation={navigation}
+            isAdmin={user.isAdmin}
             pathname={pathname}
             user={user}
+            expanded={expanded}
+            onToggleExpanded={setExpanded}
             onToggle={() => setSidebarCollapsed(!collapsed)}
           />
         </div>
@@ -258,13 +512,15 @@ export function AppShell({
             className="absolute inset-0 bg-black/40"
             onClick={() => setMobileOpen(false)}
           />
-          <aside className="absolute inset-y-0 left-0 w-64 border-r bg-sidebar">
+          <aside className="absolute inset-y-0 left-0 w-72 overflow-hidden border-r bg-sidebar">
             <SidebarContent
               collapsed={false}
-              items={items}
+              navigation={navigation}
+              isAdmin={user.isAdmin}
               pathname={pathname}
               user={user}
-              onToggle={() => setMobileOpen(false)}
+              expanded={expanded}
+              onToggleExpanded={setExpanded}
               onNavigate={() => setMobileOpen(false)}
             />
           </aside>
@@ -311,33 +567,29 @@ export function AppShell({
             autoFocus
             value={query}
             onChange={(event) => setQuery(event.target.value)}
-            placeholder="Search pages..."
+            placeholder="Search pages, folders, projects..."
             onKeyDown={(event) => {
-              if (event.key === "Enter" && commandItems[0]) {
-                router.push(commandItems[0].href);
+              if (event.key === "Enter" && commandEntries[0]) {
+                router.push(commandEntries[0].href);
                 setCommandOpen(false);
               }
             }}
           />
           <div className="max-h-72 space-y-1 overflow-y-auto">
-            {commandItems.map((item) => {
-              const Icon = item.icon;
-              return (
-                <Link
-                  key={item.href}
-                  href={item.href}
-                  className={buttonVariants({ variant: "ghost" })}
-                  onClick={() => {
-                    setCommandOpen(false);
-                    setQuery("");
-                  }}
-                >
-                  <Icon />
-                  {item.label}
-                </Link>
-              );
-            })}
-            {commandItems.length === 0 ? (
+            {commandEntries.map((entry) => (
+              <Link
+                key={entry.href}
+                href={entry.href}
+                className={buttonVariants({ variant: "ghost" })}
+                onClick={() => {
+                  setCommandOpen(false);
+                  setQuery("");
+                }}
+              >
+                {entry.label}
+              </Link>
+            ))}
+            {commandEntries.length === 0 ? (
               <p className="px-2 py-4 text-sm text-muted-foreground">No matches.</p>
             ) : null}
           </div>

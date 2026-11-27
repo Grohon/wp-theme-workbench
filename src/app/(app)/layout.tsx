@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import { connection } from "next/server";
 import { requireUser } from "@/lib/auth";
+import { getNavigationData, type NavigationData } from "@/lib/data/navigation";
 import { AppShell } from "@/components/app/app-shell";
 import { AppShellSkeleton } from "@/components/app/app-shell-skeleton";
 
@@ -17,5 +18,10 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
 async function AuthenticatedShell({ children }: { children: React.ReactNode }) {
   await connection();
   const user = await requireUser();
-  return <AppShell user={user}>{children}</AppShell>;
+  const navigation: NavigationData = await getNavigationData(user);
+  return (
+    <AppShell user={user} navigation={navigation}>
+      {children}
+    </AppShell>
+  );
 }
