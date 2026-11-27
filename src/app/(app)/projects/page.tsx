@@ -29,7 +29,7 @@ export default async function ProjectsPage() {
   return (
     <div className="mx-auto w-full max-w-6xl space-y-8">
       <header>
-        <h1 className="text-3xl font-semibold tracking-tight">Projects</h1>
+        <h1>Projects</h1>
         <p className="text-muted-foreground">Private projects and projects in folders you can edit.</p>
       </header>
 

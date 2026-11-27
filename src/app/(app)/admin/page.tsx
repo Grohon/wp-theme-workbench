@@ -14,7 +14,7 @@ export default async function AdminPage() {
   return (
     <div className="mx-auto w-full max-w-6xl space-y-6">
       <header>
-        <h1 className="text-3xl font-semibold tracking-tight">Admin Center</h1>
+        <h1>Admin Center</h1>
         <p className="text-muted-foreground">Users, canonical colors, and color intelligence.</p>
       </header>
 

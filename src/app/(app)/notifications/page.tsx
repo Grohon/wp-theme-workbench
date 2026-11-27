@@ -36,7 +36,7 @@ export default async function NotificationsPage() {
     <div className="mx-auto w-full max-w-4xl space-y-5">
       <header className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-3xl font-semibold tracking-tight">Notifications</h1>
+          <h1>Notifications</h1>
           <p className="text-muted-foreground">Invitations, role changes, and security events.</p>
         </div>
         <form action={markAllNotificationsRead}>

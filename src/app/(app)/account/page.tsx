@@ -22,7 +22,7 @@ export default async function AccountPage() {
   return (
     <div className="mx-auto w-full max-w-3xl space-y-6">
       <header>
-        <h1 className="text-3xl font-semibold tracking-tight">My Account</h1>
+        <h1>My Account</h1>
         <p className="text-muted-foreground">Profile, avatar, and security settings.</p>
       </header>
 

@@ -30,7 +30,7 @@ export default async function FoldersPage() {
   return (
     <div className="mx-auto w-full max-w-6xl space-y-8">
       <header>
-        <h1 className="text-3xl font-semibold tracking-tight">Folders</h1>
+        <h1>Folders</h1>
         <p className="text-muted-foreground">Folders you own and folders shared with you.</p>
       </header>
 

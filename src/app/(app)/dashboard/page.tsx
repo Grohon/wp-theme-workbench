@@ -33,12 +33,16 @@ function formatDate(value: string): string {
 
 function FolderGrid({ folders, emptyLabel }: { folders: FolderCard[]; emptyLabel: string }) {
   if (folders.length === 0) {
-    return <p className="text-sm text-muted-foreground">{emptyLabel}</p>;
+    return (
+      <div className="rounded-lg border border-dashed px-4 py-6 text-sm text-muted-foreground">
+        {emptyLabel}
+      </div>
+    );
   }
   return (
     <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
       {folders.map((folder) => (
-        <Card key={folder.id}>
+        <Card key={folder.id} className="transition-colors hover:border-primary/40">
           <CardHeader>
             <CardTitle className="text-base">{folder.name}</CardTitle>
             <CardDescription>
@@ -57,12 +61,16 @@ function FolderGrid({ folders, emptyLabel }: { folders: FolderCard[]; emptyLabel
 
 function ProjectGrid({ projects }: { projects: ProjectCard[] }) {
   if (projects.length === 0) {
-    return <p className="text-sm text-muted-foreground">No projects yet.</p>;
+    return (
+      <div className="rounded-lg border border-dashed px-4 py-6 text-sm text-muted-foreground">
+        No projects yet. Create one from scratch or import a theme.json file.
+      </div>
+    );
   }
   return (
     <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
       {projects.map((project) => (
-        <Card key={project.id}>
+        <Card key={project.id} className="transition-colors hover:border-primary/40">
           <CardHeader>
             <CardTitle className="text-base">
               <Link href={`/projects/${project.id}`} className="hover:underline">
@@ -86,11 +94,9 @@ export default async function DashboardPage() {
   return (
     <div className="mx-auto w-full max-w-6xl space-y-10">
       <header className="space-y-2">
-        <h1 className="text-3xl font-semibold tracking-tight">
-          Welcome, {userDisplayName(data.user)}
-        </h1>
+        <h1>Workspace overview</h1>
         <p className="text-muted-foreground">
-          {data.unreadNotifications} unread notification
+          {userDisplayName(data.user)} · {data.unreadNotifications} unread notification
           {data.unreadNotifications === 1 ? "" : "s"}
         </p>
       </header>
@@ -108,12 +114,22 @@ export default async function DashboardPage() {
       </section>
 
       <section className="space-y-3">
-        <h2 className="text-lg font-medium">My Folders</h2>
+        <h2 className="flex items-center gap-2">
+          My Folders
+          <span className="text-xs font-normal text-muted-foreground" data-tabular>
+            {data.folders.length}
+          </span>
+        </h2>
         <FolderGrid folders={data.folders} emptyLabel="No folders yet. Create one to collaborate." />
       </section>
 
       <section className="space-y-3">
-        <h2 className="text-lg font-medium">Shared with me</h2>
+        <h2 className="flex items-center gap-2">
+          Shared with me
+          <span className="text-xs font-normal text-muted-foreground" data-tabular>
+            {data.sharedFolders.length}
+          </span>
+        </h2>
         <FolderGrid
           folders={data.sharedFolders}
           emptyLabel="No folders have been shared with you."
@@ -121,14 +137,21 @@ export default async function DashboardPage() {
       </section>
 
       <section className="space-y-3">
-        <h2 className="text-lg font-medium">My Projects</h2>
+        <h2 className="flex items-center gap-2">
+          My Projects
+          <span className="text-xs font-normal text-muted-foreground" data-tabular>
+            {data.privateProjects.length}
+          </span>
+        </h2>
         <ProjectGrid projects={data.privateProjects} />
       </section>
 
       <section className="space-y-3">
         <h2 className="text-lg font-medium">Recent activity</h2>
         {data.activities.length === 0 ? (
-          <p className="text-sm text-muted-foreground">No recent activity.</p>
+          <div className="rounded-lg border border-dashed px-4 py-6 text-sm text-muted-foreground">
+            Changes to projects, folders, and memberships will appear here.
+          </div>
         ) : (
           <div className="space-y-2">
             {data.activities.map((activity) => (

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
   Bell,
+  Braces,
   ChevronLeft,
   ChevronRight,
   Contrast,
@@ -72,6 +73,15 @@ function setSidebarCollapsed(value: boolean) {
   for (const listener of sidebarListeners) listener();
 }
 
+function initials(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return "?";
+  return parts
+    .slice(0, 2)
+    .map((part) => part[0]?.toUpperCase() ?? "")
+    .join("");
+}
+
 function SidebarContent({
   collapsed,
   items,
@@ -90,11 +100,20 @@ function SidebarContent({
   return (
     <div className="flex h-full flex-col gap-4 p-3">
       <div className="flex items-center justify-between gap-2 px-1">
-        {!collapsed ? (
-          <Link href="/dashboard" className="truncate text-sm font-semibold">
-            Theme Workbench
-          </Link>
-        ) : null}
+        <Link
+          href="/dashboard"
+          className="flex min-w-0 items-center gap-2.5"
+          title="Theme Workbench"
+        >
+          <span className="flex size-8 shrink-0 items-center justify-center rounded-md bg-primary text-primary-foreground">
+            <Braces className="size-4" />
+          </span>
+          {!collapsed ? (
+            <span className="truncate text-sm font-semibold tracking-tight">
+              Theme Workbench
+            </span>
+          ) : null}
+        </Link>
         <Button
           type="button"
           variant="ghost"
@@ -118,30 +137,41 @@ function SidebarContent({
               className={cn(
                 buttonVariants({ variant: active ? "secondary" : "ghost" }),
                 "w-full justify-start",
+                active && "bg-primary/10 text-foreground hover:bg-primary/15",
                 collapsed && "justify-center px-0",
               )}
               onClick={onNavigate}
             >
-              <Icon />
+              <Icon className={active ? "text-primary" : undefined} />
               {!collapsed ? <span className="truncate">{item.label}</span> : null}
             </Link>
           );
         })}
       </nav>
 
-      <div className="border-t pt-3">
-        {!collapsed ? (
-          <p className="truncate px-2 text-xs text-muted-foreground" title={user.email}>
-            {userDisplayName(user)}
-          </p>
-        ) : null}
+      <div className="space-y-2 border-t pt-3">
+        <div className={cn("flex items-center gap-2 px-1", collapsed && "justify-center")}>
+          <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-accent text-[10px] font-semibold text-accent-foreground">
+            {initials(userDisplayName(user))}
+          </span>
+          {!collapsed ? (
+            <span className="min-w-0">
+              <span className="block truncate text-xs font-medium">
+                {userDisplayName(user)}
+              </span>
+              <span className="block truncate text-[11px] text-muted-foreground" title={user.email}>
+                {user.email}
+              </span>
+            </span>
+          ) : null}
+        </div>
         <form action={signOut}>
           <Button
             type="submit"
             variant="ghost"
-            className={cn("w-full", collapsed && "justify-center px-0")}
+            className={cn("w-full justify-start", collapsed && "justify-center px-0")}
           >
-            {collapsed ? <X /> : "Sign out"}
+            {!collapsed ? "Sign out" : <X />}
           </Button>
         </form>
       </div>
@@ -192,11 +222,16 @@ export function AppShell({
     return items.filter((item) => item.label.toLowerCase().includes(normalized));
   }, [items, query]);
 
+  const currentLabel =
+    items.find(
+      (item) => pathname === item.href || pathname.startsWith(`${item.href}/`),
+    )?.label ?? "Workspace";
+
   return (
     <div className="flex min-h-full">
       <aside
         className={cn(
-          "hidden shrink-0 border-r bg-background transition-[width] md:block",
+          "hidden shrink-0 border-r bg-sidebar transition-[width] md:block",
           collapsed ? "w-14" : "w-60",
         )}
       >
@@ -219,7 +254,7 @@ export function AppShell({
             className="absolute inset-0 bg-black/40"
             onClick={() => setMobileOpen(false)}
           />
-          <aside className="absolute inset-y-0 left-0 w-64 border-r bg-background">
+          <aside className="absolute inset-y-0 left-0 w-64 border-r bg-sidebar">
             <SidebarContent
               collapsed={false}
               items={items}
@@ -244,6 +279,10 @@ export function AppShell({
           >
             <Menu />
           </Button>
+          <div className="flex min-w-0 items-center gap-2">
+            <span className="size-1.5 shrink-0 rounded-full bg-primary" />
+            <span className="truncate text-sm font-medium">{currentLabel}</span>
+          </div>
           <Button
             type="button"
             variant="outline"
@@ -252,7 +291,7 @@ export function AppShell({
             onClick={() => setCommandOpen(true)}
           >
             Search or jump to...
-            <kbd className="ml-2 rounded border px-1 text-[10px]">⌘K</kbd>
+            <kbd className="ml-2 rounded border px-1 text-[10px]">Ctrl K</kbd>
           </Button>
         </header>
         <main className="flex-1 px-4 py-6 sm:px-6">{children}</main>

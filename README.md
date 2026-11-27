@@ -71,6 +71,10 @@ Domain modules never import Next.js, React, or Supabase. Keep it that way.
 - Administrators do not automatically gain access to private projects.
 - Learning data exposes no private project names, folders, owners, or source JSON.
 
+## Theme
+
+The app uses a developer-workbench visual system: cool neutral surfaces, a single blue accent, Geist Sans for all UI text, tabular numerals for data, themed selection/caret/scrollbars/focus, and a compact density mode. Appearance and density preferences are stored in the browser via Settings.
+
 ## Status
 
 Phase 1 feature set is implemented: authentication, protected shell, folders/projects with role-based access, project workspace with Settings/Colors/JSON tabs, autosave and revisions, analyzer and import flow, global Color Library with deterministic naming and learning, notifications, activity, settings, account, and Admin Center.

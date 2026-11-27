@@ -10,9 +10,17 @@ export default async function ImportPage() {
   const [folderData, projectData] = await Promise.all([getFoldersData(), getProjectsData()]);
 
   return (
-    <ImportForm
-      folders={folderData.folders.map((folder) => ({ id: folder.id, name: folder.name }))}
-      projects={projectData.projects.map((project) => ({ id: project.id, name: project.name }))}
-    />
+    <div className="mx-auto w-full max-w-5xl space-y-6">
+      <header>
+        <h1>Import theme.json</h1>
+        <p className="text-muted-foreground">
+          Create a project, or preview a replace or merge before committing.
+        </p>
+      </header>
+      <ImportForm
+        folders={folderData.folders.map((folder) => ({ id: folder.id, name: folder.name }))}
+        projects={projectData.projects.map((project) => ({ id: project.id, name: project.name }))}
+      />
+    </div>
   );
 }

@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button, buttonVariants } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
 import {
   Dialog,
   DialogContent,
@@ -43,15 +44,24 @@ export function ProjectWorkspace({ project }: { project: ProjectWorkspaceData })
     error: "Save failed",
     conflict: "Newer revision exists",
   }[editor.status];
+  const statusVariant =
+    editor.status === "error" || editor.status === "conflict"
+      ? "destructive"
+      : editor.status === "saved"
+        ? "outline"
+        : "secondary";
 
   return (
     <div className="mx-auto w-full max-w-6xl space-y-6">
       <header className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <h1 className="text-3xl font-semibold tracking-tight">{project.name}</h1>
+        <div className="space-y-2">
+          <div className="flex flex-wrap items-center gap-3">
+            <h1>{project.name}</h1>
+            <Badge variant={statusVariant}>{statusLabel}</Badge>
+          </div>
           <p className="text-sm text-muted-foreground">
-            {project.description ?? "theme.json workspace"} · {statusLabel}
-            {editor.error ? ` — ${editor.error}` : ""}
+            {project.description ?? "theme.json workspace"}
+            {editor.error ? ` · ${editor.error}` : ""}
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
