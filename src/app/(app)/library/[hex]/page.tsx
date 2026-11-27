@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { connection } from "next/server";
 import { notFound } from "next/navigation";
 import { requireUser } from "@/lib/auth";
@@ -39,6 +40,9 @@ export default async function ColorDetailPage({
           <p className="text-sm">Naming type: {color.naming_type}</p>
           <p className="text-sm">Source: {color.source ?? "unknown"}</p>
           <p className="text-sm">Algorithm version: {color.algorithm_version}</p>
+          <Link href={`/similar?hex=${encodeURIComponent(color.hex)}`} className="inline-block text-sm underline">
+            Explore similar colors
+          </Link>
           <div className="flex flex-wrap gap-2">
             <Badge variant="outline">{color.review_status}</Badge>
             {((color.aliases ?? []) as string[]).map((alias: string) => (

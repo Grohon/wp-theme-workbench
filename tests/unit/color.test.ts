@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   contrastRatio,
   evaluateContrast,
+  findSimilarColors,
   suggestAccessibleForeground,
   consensusName,
   descriptiveName,
@@ -122,5 +123,22 @@ describe("WCAG contrast", () => {
     const suggestion = suggestAccessibleForeground("#FFFFFF", 7, "#777777")!;
     expect(contrastRatio(suggestion, "#FFFFFF")).toBeGreaterThanOrEqual(7);
     expect(suggestion).toMatch(/^#[0-9A-F]{6}$/);
+  });
+});
+
+describe("color similarity", () => {
+  it("ranks nearby colors and never returns the exact HEX", () => {
+    const result = findSimilarColors("#123456", [
+      { hex: "#FFFFFF", name: "White" },
+      { hex: "#123457", name: "Near Blue" },
+      { hex: "123456", name: "Same" },
+      { hex: "#12345B", name: "Near Blue B" },
+    ])!;
+    expect(result.map((item) => item.hex)).toEqual(["#123457", "#12345B", "#FFFFFF"]);
+    expect(result.some((item) => item.hex === "#123456")).toBe(false);
+  });
+
+  it("returns null for unsupported input", () => {
+    expect(findSimilarColors("not-a-color", [])).toBeNull();
   });
 });

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
   Bell,
+  Blend,
   Braces,
   ChevronLeft,
   ChevronRight,
@@ -48,6 +49,7 @@ const NAV_ITEMS: NavItem[] = [
   { href: "/library", label: "Color Library", icon: Palette },
   { href: "/contrast", label: "Contrast Checker", icon: Contrast },
   { href: "/compare", label: "Compare themes", icon: GitCompareArrows },
+  { href: "/similar", label: "Similar colors", icon: Blend },
   { href: "/notifications", label: "Notifications", icon: Bell },
   { href: "/settings", label: "Settings", icon: SettingsIcon },
   { href: "/account", label: "My Account", icon: UserRound },
