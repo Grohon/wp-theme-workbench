@@ -297,18 +297,24 @@ test("analysis, import, color tools, and diagnostics", async ({ page }) => {
   await page.getByText(/:1/).first().waitFor();
 
   await page.goto("/compare");
-  await page.locator("select").nth(0).selectOption({ label: "Demo Theme" });
-  await page.locator("select").nth(1).selectOption({ label: "Client Theme" });
+  await page.getByRole("button", { name: "Paste / file" }).nth(0).click();
+  await page.locator("textarea").nth(0).fill(json);
+  await page.getByRole("button", { name: "Paste / file" }).nth(1).click();
+  await page.locator("textarea").nth(1).fill(
+    JSON.stringify({ ...JSON.parse(json), title: "Compared variant" }),
+  );
   await page.getByRole("button", { name: "Compare themes" }).click();
   await page.getByText(/added/).first().waitFor();
 
   await page.goto("/validation");
-  await page.locator("select").selectOption({ label: "Demo Theme" });
+  await page.getByRole("button", { name: "Paste / file" }).click();
+  await page.fill("#validation-json", json);
   await page.getByRole("button", { name: "Validate" }).click();
   await page.locator("[data-slot='card-title']", { hasText: "Diagnostics" }).waitFor();
 
   await page.goto("/typography");
-  await page.locator("select").selectOption({ label: "Demo Theme" });
+  await page.getByRole("button", { name: "Paste / file" }).click();
+  await page.fill("#typography-json", json);
   await page.getByRole("button", { name: "Preview typography" }).click();
   await page.getByText("Font families").waitFor();
   await deleteProjectByName(page, importName);
