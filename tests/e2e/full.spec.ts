@@ -123,12 +123,32 @@ for (const viewport of [
   });
 }
 
-test("auth flow: logout and login again", async ({ page }) => {
+test("auth flow: remember me, logout, and login again", async ({ page }) => {
   await login(page);
+  const cookies = await page.context().cookies();
+  expect(cookies.some((cookie) => cookie.name === "remember-me")).toBe(true);
+  const authCookie = cookies.find((cookie) => cookie.name.includes("auth-token"));
+  expect(authCookie?.expires).toBeGreaterThan(0);
+
   await page.getByRole("button", { name: "Sign out" }).click();
   await page.waitForURL(/\/login$/);
+  const afterLogout = await page.context().cookies();
+  expect(afterLogout.some((cookie) => cookie.name === "remember-me")).toBe(false);
+
   await login(page);
   await expect(page.getByRole("heading", { name: "Workspace overview" })).toBeVisible();
+});
+
+test("auth flow: without remember me uses a session cookie", async ({ page }) => {
+  await page.goto("/login");
+  await page.fill("#email", email);
+  await page.fill("#password", password);
+  await page.uncheck("#remember");
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await page.waitForURL(/\/dashboard$/, { timeout: 20_000 });
+  const cookies = await page.context().cookies();
+  expect(cookies.some((cookie) => cookie.name === "remember-me")).toBe(false);
+  expect(cookies.find((cookie) => cookie.name.includes("auth-token"))?.expires).toBe(-1);
 });
 
 test("folder and project lifecycle via context menu", async ({ page }) => {

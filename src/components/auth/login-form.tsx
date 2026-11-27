@@ -39,6 +39,19 @@ export function LoginForm() {
               required
             />
           </div>
+          <div className="flex items-center gap-2">
+            <input
+              id="remember"
+              name="remember"
+              type="checkbox"
+              value="true"
+              defaultChecked
+              className="size-4 cursor-pointer accent-primary"
+            />
+            <Label htmlFor="remember" className="cursor-pointer font-normal text-muted-foreground">
+              Keep me signed in
+            </Label>
+          </div>
           {state.error ? <p className="text-sm text-destructive">{state.error}</p> : null}
           <Button type="submit" className="w-full" disabled={pending || state.success}>
             {pending || state.success ? "Signing in..." : "Sign in"}

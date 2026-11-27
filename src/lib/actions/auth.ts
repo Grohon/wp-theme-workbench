@@ -1,9 +1,10 @@
 "use server";
 
-import { headers } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
+import { REMEMBER_COOKIE, REMEMBER_MAX_AGE } from "@/lib/session";
 
 export type AuthState = {
   error?: string;
@@ -24,14 +25,30 @@ async function getOrigin(): Promise<string> {
   );
 }
 
+async function setRememberPreference(remember: boolean) {
+  const cookieStore = await cookies();
+  if (!remember) {
+    cookieStore.delete(REMEMBER_COOKIE);
+    return;
+  }
+  cookieStore.set(REMEMBER_COOKIE, "1", {
+    maxAge: REMEMBER_MAX_AGE,
+    sameSite: "lax",
+    secure: process.env.NODE_ENV === "production",
+    path: "/",
+  });
+}
+
 export async function signIn(_state: AuthState, formData: FormData): Promise<AuthState> {
   const email = field(formData, "email");
   const password = field(formData, "password");
+  const remember = field(formData, "remember") === "true";
   if (!email || !password) return { error: "Email and password are required." };
 
-  const supabase = await createClient();
+  const supabase = await createClient({ persistent: remember });
   const { error } = await supabase.auth.signInWithPassword({ email, password });
   if (error) return { error: error.message };
+  await setRememberPreference(remember);
 
   // Navigation happens with a full page load in the client so the fresh cookie
   // is used on the next request instead of a cached client-router payload.
@@ -47,7 +64,7 @@ export async function signUp(_state: AuthState, formData: FormData): Promise<Aut
   if (!email || !password) return { error: "Email and password are required." };
   if (password.length < 8) return { error: "Password must be at least 8 characters." };
 
-  const supabase = await createClient();
+  const supabase = await createClient({ persistent: true });
   const origin = await getOrigin();
   const { data, error } = await supabase.auth.signUp({
     email,
@@ -60,6 +77,7 @@ export async function signUp(_state: AuthState, formData: FormData): Promise<Aut
 
   if (error) return { error: error.message };
   if (data.session) {
+    await setRememberPreference(true);
     return { success: true };
   }
   return { message: "Check your email to confirm your account." };
@@ -68,6 +86,8 @@ export async function signUp(_state: AuthState, formData: FormData): Promise<Aut
 export async function signOut(): Promise<void> {
   const supabase = await createClient();
   await supabase.auth.signOut();
+  const cookieStore = await cookies();
+  cookieStore.delete(REMEMBER_COOKIE);
   revalidatePath("/", "layout");
   redirect("/login");
 }
