@@ -1,49 +1,20 @@
 "use client";
 
-import { useEffect, useSyncExternalStore } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-
-type Appearance = "light" | "dark" | "system";
-type Density = "compact" | "comfortable";
-
-const listeners = new Set<() => void>();
-
-function subscribe(listener: () => void) {
-  listeners.add(listener);
-  return () => {
-    listeners.delete(listener);
-  };
-}
-
-function readStored(key: string, fallback: string): string {
-  if (typeof window === "undefined") return fallback;
-  return window.localStorage.getItem(key) ?? fallback;
-}
-
-function writeStored(key: string, value: string) {
-  window.localStorage.setItem(key, value);
-  for (const listener of listeners) listener();
-}
-
-function useStoredValue(key: string, fallback: string): string {
-  return useSyncExternalStore(
-    subscribe,
-    () => readStored(key, fallback),
-    () => fallback,
-  );
-}
+import {
+  applyAppearance,
+  useAppearance,
+  useApplyAppearance,
+  useDensity,
+  type Appearance,
+  type Density,
+} from "@/hooks/use-appearance";
 
 export function SettingsPanel() {
-  const appearance = useStoredValue("appearance", "system") as Appearance;
-  const density = useStoredValue("density", "comfortable") as Density;
-
-  useEffect(() => {
-    const prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
-    const dark = appearance === "dark" || (appearance === "system" && prefersDark);
-    document.documentElement.classList.toggle("dark", dark);
-    document.documentElement.setAttribute("data-density", density);
-  }, [appearance, density]);
+  const [appearance, setAppearance] = useAppearance();
+  const [density, setDensity] = useDensity();
+  useApplyAppearance(appearance, density);
 
   return (
     <div className="mx-auto w-full max-w-3xl space-y-5">
@@ -62,7 +33,7 @@ export function SettingsPanel() {
                   type="button"
                   size="sm"
                   variant={appearance === value ? "default" : "outline"}
-                  onClick={() => writeStored("appearance", value)}
+                  onClick={() => setAppearance(value)}
                 >
                   {value[0].toUpperCase() + value.slice(1)}
                 </Button>
@@ -78,13 +49,21 @@ export function SettingsPanel() {
                   type="button"
                   size="sm"
                   variant={density === value ? "default" : "outline"}
-                  onClick={() => writeStored("density", value)}
+                  onClick={() => setDensity(value)}
                 >
                   {value[0].toUpperCase() + value.slice(1)}
                 </Button>
               ))}
             </div>
           </div>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            onClick={() => applyAppearance("system", "comfortable")}
+          >
+            Reset preferences
+          </Button>
         </CardContent>
       </Card>
 

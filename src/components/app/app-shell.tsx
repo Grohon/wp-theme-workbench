@@ -16,10 +16,12 @@ import {
   GitCompareArrows,
   LayoutDashboard,
   Menu,
+  Moon,
   Palette,
   Settings as SettingsIcon,
   Share2,
   Shield,
+  Sun,
   Type,
   UserRound,
   X,
@@ -38,6 +40,13 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
+import {
+  applyAppearance,
+  useAppearance,
+  useApplyAppearance,
+  useDensity,
+  useIsDark,
+} from "@/hooks/use-appearance";
 
 type NavItem = {
   id?: string;
@@ -429,6 +438,13 @@ export function AppShell({
   const [mobileOpen, setMobileOpen] = useState(false);
   const [commandOpen, setCommandOpen] = useState(false);
   const [query, setQuery] = useState("");
+  const [appearance, setAppearance] = useAppearance();
+  const [density] = useDensity();
+  const isDark = useIsDark();
+  useApplyAppearance(appearance, density);
+
+  const nextAppearance = isDark ? "light" : "dark";
+  const ThemeIcon = isDark ? Moon : Sun;
 
   const expanded = useMemo(() => {
     try {
@@ -549,9 +565,23 @@ export function AppShell({
           </div>
           <Button
             type="button"
+            variant="ghost"
+            size="icon-sm"
+            className="ml-auto"
+            aria-label={`Theme: ${isDark ? "dark" : "light"}. Switch to ${nextAppearance}.`}
+            title={`Theme: ${isDark ? "dark" : "light"}`}
+            onClick={() => {
+              applyAppearance(nextAppearance, density);
+              setAppearance(nextAppearance);
+            }}
+          >
+            <ThemeIcon />
+          </Button>
+          <Button
+            type="button"
             variant="outline"
             size="sm"
-            className="ml-auto text-muted-foreground"
+            className="text-muted-foreground"
             onClick={() => setCommandOpen(true)}
           >
             Search or jump to...

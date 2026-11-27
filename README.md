@@ -73,7 +73,7 @@ Domain modules never import Next.js, React, or Supabase. Keep it that way.
 
 ## Theme
 
-The app uses a developer-workbench visual system: cool neutral surfaces, a single blue accent, Geist Sans for all UI text, tabular numerals for data, themed selection/caret/scrollbars/focus, and a compact density mode. Appearance and density preferences are stored in the browser via Settings.
+The app uses a developer-workbench visual system: cool neutral surfaces, a single blue accent, Geist Sans for all UI text, tabular numerals for data, themed selection/caret/scrollbars/focus, and a compact density mode. The header has a one-click light/dark toggle; Settings also offers system preference and density controls. Appearance is applied before hydration to avoid a flash, and preferences are stored in the browser.
 
 ## Status
 
