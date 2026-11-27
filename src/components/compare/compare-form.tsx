@@ -120,7 +120,7 @@ function SourcePanel({
 
 function preview(value: unknown): string {
   const text = JSON.stringify(value);
-  return text.length > 90 ? `${text.slice(0, 90)}Ã¢â‚¬Â¦` : text;
+  return text.length > 90 ? `${text.slice(0, 90)}...` : text;
 }
 
 export function CompareForm({ projects }: { projects: Array<{ id: string; name: string }> }) {
@@ -194,8 +194,8 @@ export function CompareForm({ projects }: { projects: Array<{ id: string; name: 
               <div key={index} className="rounded-lg border p-4">
                 <p className="font-medium">{summary.name}</p>
                 <p className="text-sm text-muted-foreground" data-tabular>
-                  Schema {summary.schemaVersion ?? "unknown"} Ã‚Â· {summary.solidColors} colors Ã‚Â·{" "}
-                  {summary.fontFamilies} families Ã‚Â· {summary.gradients} gradients
+                  Schema {summary.schemaVersion ?? "unknown"} | {summary.solidColors} colors |{" "}
+                  {summary.fontFamilies} families | {summary.gradients} gradients
                 </p>
               </div>
             ))}
@@ -218,7 +218,7 @@ export function CompareForm({ projects }: { projects: Array<{ id: string; name: 
                   <span className="min-w-0 flex-1 break-all font-mono text-xs">{entry.path}</span>
                   {entry.before !== undefined ? (
                     <span className="max-w-xs truncate text-xs text-muted-foreground">
-                      Ã¢Ë†â€™ {preview(entry.before)}
+                      - {preview(entry.before)}
                     </span>
                   ) : null}
                   {entry.after !== undefined ? (

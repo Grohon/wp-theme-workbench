@@ -134,10 +134,10 @@ export function TypographySpecimen({ projects }: { projects: Array<{ id: string;
               {spec.fontFamilies.map((family, index) => (
                 <div key={index} className="rounded-md border p-4">
                   <p className="text-3xl" style={{ fontFamily: family.fontFamily || undefined }}>
-                    Ag Ã¢â‚¬â€ The quick brown fox
+                    Ag - The quick brown fox
                   </p>
                   <p className="mt-2 text-xs text-muted-foreground">
-                    {family.name || "Unnamed"} Ã‚Â· <span className="font-mono">{family.fontFamily || "no stack"}</span>
+                    {family.name || "Unnamed"} | <span className="font-mono">{family.fontFamily || "no stack"}</span>
                   </p>
                 </div>
               ))}

@@ -249,7 +249,7 @@ export function ImportForm({
 
               <div>
                 <p className="mb-2 text-sm font-medium">
-                  Solid palette Ã‚Â· {preview.theme.palette.length} colors
+                  Solid palette | {preview.theme.palette.length} colors
                 </p>
                 {preview.theme.palette.length === 0 ? (
                   <p className="text-sm text-muted-foreground">No solid palette entries.</p>
@@ -274,15 +274,15 @@ export function ImportForm({
               <div className="grid gap-4 sm:grid-cols-2">
                 <div>
                   <p className="mb-2 text-sm font-medium">
-                    Typography Ã‚Â· {preview.theme.fontFamilies.length} families Ã‚Â·{" "}
+                    Typography | {preview.theme.fontFamilies.length} families |{" "}
                     {preview.theme.fontSizes.length} sizes
                   </p>
                   <ul className="space-y-1 text-sm text-muted-foreground">
                     {preview.theme.fontFamilies.map((entry, index) => (
-                      <li key={index}>{entry.name || entry.slug}: {entry.fontFamily || "Ã¢â‚¬â€"}</li>
+                      <li key={index}>{entry.name || entry.slug}: {entry.fontFamily || "-"}</li>
                     ))}
                     {preview.theme.fontSizes.map((entry, index) => (
-                      <li key={`size-${index}`}>{entry.name || entry.slug}: {entry.size || "Ã¢â‚¬â€"}</li>
+                      <li key={`size-${index}`}>{entry.name || entry.slug}: {entry.size || "-"}</li>
                     ))}
                     {preview.theme.fontWeights.map((entry, index) => (
                       <li key={`weight-${index}`}>{entry.name}: {entry.weight}</li>
@@ -321,8 +321,8 @@ export function ImportForm({
               <CardTitle>Review</CardTitle>
               <CardDescription>
                 {mode === "create"
-                  ? "New document Ã¢â‚¬â€ no existing project to compare."
-                  : `${preview.summary.added} added Ã‚Â· ${preview.summary.updated} updated Ã‚Â· ${preview.summary.preserved} preserved Ã‚Â· ${preview.summary.removed} removed`}
+                  ? "New document - no existing project to compare."
+                  : `${preview.summary.added} added | ${preview.summary.updated} updated | ${preview.summary.preserved} preserved | ${preview.summary.removed} removed`}
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-2">

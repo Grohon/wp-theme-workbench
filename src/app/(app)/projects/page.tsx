@@ -85,7 +85,7 @@ export default async function ProjectsPage() {
                     </Link>
                   </CardTitle>
                   <CardDescription>
-                    {project.folderName ?? "My Projects"} Ã‚Â· {project.colorCount} colors Ã‚Â·{" "}
+                    {project.folderName ?? "My Projects"} | {project.colorCount} colors |{" "}
                     {project.fontFamilyCount} fonts
                   </CardDescription>
                   <CardAction>

@@ -99,7 +99,7 @@ export default async function FoldersPage() {
                           </Link>
                         </CardTitle>
                         <CardDescription>
-                          {folder.projectCount} projects Ã‚Â· Owner: {folder.ownerName ?? "Unknown"}
+                          {folder.projectCount} projects | Owner: {folder.ownerName ?? "Unknown"}
                         </CardDescription>
                       </div>
                       <Badge variant="outline">{folder.role}</Badge>
