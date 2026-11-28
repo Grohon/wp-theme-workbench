@@ -5,7 +5,10 @@ import { ensureCanonical, getPrimaryEvidence } from "@/lib/server/learning";
 import { createServiceClient } from "@/lib/supabase/service";
 import { createClient } from "@/lib/supabase/server";
 
-const requestSchema = z.object({ hex: z.string().min(1) });
+const requestSchema = z.object({
+  hex: z.string().min(1),
+  preview: z.boolean().optional(),
+});
 
 export async function POST(request: Request) {
   const supabase = await createClient();
@@ -29,7 +32,9 @@ export async function POST(request: Request) {
     .eq("hex", normalized.hex)
     .maybeSingle();
 
-  if (canonical) return NextResponse.json({ decision: canonical, source: "canonical" });
+  if (canonical) {
+    return NextResponse.json({ decision: canonical, source: "canonical", persisted: true });
+  }
 
   const [{ data: dictionaryRows }, { data: canonicalRows }] = await Promise.all([
     service.from("naming_dictionary").select("name, source").eq("hex", normalized.hex),
@@ -40,13 +45,27 @@ export async function POST(request: Request) {
   const result = nameHex(normalized.hex, {
     findCanonical: () => undefined,
     getEvidence: () => evidence,
-    getDictionary: () => [
-      ...(dictionaryRows ?? []).map((row) => ({ name: row.name, source: row.source })),
-      ...(canonicalRows ?? []).map((row) => ({ name: row.name, source: "canonical" })),
-    ],
+    getDictionary: () =>
+      (dictionaryRows ?? []).map((row) => ({ name: row.name, source: row.source })),
+    getExistingNames: () => (canonicalRows ?? []).map((row) => row.name),
   });
 
   if (!result.ok) return NextResponse.json({ error: result.message }, { status: 422 });
+
+  if (parsed.data.preview) {
+    return NextResponse.json({
+      decision: {
+        hex: result.decision.hex,
+        name: result.decision.name,
+        slug: result.decision.slug,
+        naming_type: result.decision.namingType,
+        source: result.decision.source,
+        review_status: result.decision.reviewRequired ? "provisional" : "approved",
+      },
+      source: result.decision.source,
+      persisted: false,
+    });
+  }
 
   await ensureCanonical(normalized.hex);
   const { data: saved } = await service
@@ -55,5 +74,9 @@ export async function POST(request: Request) {
     .eq("hex", normalized.hex)
     .maybeSingle();
 
-  return NextResponse.json({ decision: saved ?? result.decision, source: result.decision.source });
+  return NextResponse.json({
+    decision: saved ?? result.decision,
+    source: result.decision.source,
+    persisted: true,
+  });
 }

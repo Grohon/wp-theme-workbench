@@ -18,6 +18,7 @@ import {
   LayoutDashboard,
   Menu,
   Palette,
+  Pipette,
   Search,
   Settings as SettingsIcon,
   Shield,
@@ -67,6 +68,7 @@ const TOP_ITEMS: NavItem[] = [
 
 const UTILITY_ITEMS: NavItem[] = [
   { href: "/library", label: "Color Library", icon: Palette },
+  { href: "/library/identify", label: "Identify a color", icon: Pipette },
   { href: "/contrast", label: "Contrast Checker", icon: Contrast },
   { href: "/compare", label: "Compare themes", icon: GitCompareArrows },
   { href: "/validation", label: "Validation", icon: FileCheck2 },
@@ -575,7 +577,9 @@ export function AppShell({
   }, [allItems, navigation, query]);
 
   const currentLabel = useMemo(() => {
-    const match = allItems.find((item) => isActive(pathname, item.href));
+    const match = allItems
+      .filter((item) => isActive(pathname, item.href))
+      .sort((a, b) => b.href.length - a.href.length)[0];
     if (match && !pathname.startsWith("/folders/") && !pathname.startsWith("/projects/")) {
       return match.label;
     }

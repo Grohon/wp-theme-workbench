@@ -36,10 +36,9 @@ export async function ensureCanonical(hex: string): Promise<void> {
   const evidence = await getPrimaryEvidence(hex);
   const decision = nameHex(hex, {
     getEvidence: () => evidence,
-    getDictionary: () => [
-      ...(dictionaryRows ?? []).map((row) => ({ name: row.name, source: row.source })),
-      ...(canonicalRows ?? []).map((row) => ({ name: row.name, source: "canonical" })),
-    ],
+    getDictionary: () =>
+      (dictionaryRows ?? []).map((row) => ({ name: row.name, source: row.source })),
+    getExistingNames: () => (canonicalRows ?? []).map((row) => row.name),
   });
   if (!decision.ok) return;
 

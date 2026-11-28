@@ -21,6 +21,7 @@ export type NamingDependencies = {
   findCanonical?: (hex: string) => CanonicalRecord | undefined;
   getEvidence?: (hex: string) => PrimaryEvidence[];
   getDictionary?: (hex: string) => Array<{ name: string; source: string }>;
+  getExistingNames?: () => string[];
 };
 
 export type NamingDecision = {
@@ -234,7 +235,10 @@ export function nameHex(input: string, deps: NamingDependencies = {}): NamingRes
     };
   }
 
-  const existingNames = dictionary.map((entry) => entry.name);
+  const existingNames = [
+    ...dictionary.map((entry) => entry.name),
+    ...(deps.getExistingNames?.() ?? []),
+  ];
   const generated = uniqueName(descriptiveName(hex), existingNames);
   return {
     ok: true,

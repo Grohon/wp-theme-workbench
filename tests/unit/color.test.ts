@@ -96,6 +96,17 @@ describe("naming", () => {
     expect(name).not.toMatch(/\d/);
     expect(slugify(name)).toBe(name.toLowerCase().replace(/[^a-z0-9]+/g, "-"));
   });
+
+  it("does not borrow an existing canonical name for an unknown HEX", () => {
+    const result = nameHex("#CCCCCC", {
+      getDictionary: () => [],
+      getExistingNames: () => ["Black", "Blue"],
+    });
+    expect(result.ok && result.decision).toMatchObject({
+      name: "Light Gray",
+      source: "generated",
+    });
+  });
 });
 
 describe("extraction", () => {
