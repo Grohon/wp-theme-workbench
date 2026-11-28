@@ -1,9 +1,9 @@
 # WordPress Theme Workbench — Product Requirements Document
 
 **Document type:** Product / functional requirements  
-**Status:** Brainstorming decisions consolidated; ready for product review  
-**Version:** 1.0  
-**Date:** 26 November 2026  
+**Status:** Phases 1 and 2 shipped; Color Intelligence Engine Phases A–C shipped  
+**Version:** 1.1  
+**Date:** 28 November 2026  
 **Working product name:** WordPress Theme Workbench (name not finalized)
 
 ---
@@ -41,14 +41,14 @@ The product should remain focused on `theme.json`. It is not intended to become 
 - Provide folder-based collaboration with Owner, Editor, and Viewer roles.
 - Preserve project revisions and detect conflicting edits.
 
-### 2.2 Non-goals for Phase 1
+### 2.2 Non-goals
 
 - General WordPress site administration.
 - Editing or deploying theme files other than `theme.json`.
 - Full CSS authoring or a general CSS design-token manager.
 - Real-time simultaneous collaborative editing (Google Docs-style editing).
-- Deep visual editing of every WordPress block-specific color setting, gradient, or duotone definition.
-- Theme-to-theme comparison, advanced accessibility analysis, or advanced visual typography previews.
+- Editing every WordPress block-specific property in a visual interface; recognized color values are editable, and other properties are preserved as raw JSON.
+- A runtime dependency on an external color-naming API. Reference data is bundled locally.
 
 ## 3. Users, accounts, and roles
 
@@ -94,12 +94,13 @@ The Owner has full control of the folder and its membership. Editors may create,
 
 ### 3.4 Private projects and folders
 
-- Each user has a personal **My Projects** area. These projects are not inside a folder and are private by default.
-- Each user may create folders they own.
-- A folder can be shared with existing users.
-- A shared folder appears under **Shared with me** for accepted invitees.
-- Child projects inherit the folder role.
-- Nested folders are out of scope for Phase 1; folders contain projects directly.
+- Each user has a personal **Workspace** root. Projects may live directly at the root or inside folders.
+- Root-level projects are private by default and are listed under **Root-level projects** on the dashboard.
+- Each user may create folders they own. Folders may contain nested folders and projects to unlimited depth.
+- Moving a folder into itself or one of its descendants is blocked by a cycle guard.
+- Roles are inherited from the nearest ancestor with an explicit membership; personal root folders remain separate from **Shared with me**.
+- A shared folder appears under **Shared with me** for accepted invitees, together with its nested tree.
+- Child projects inherit the effective folder role from their folder ancestry.
 
 ### 3.5 Invitations
 
@@ -116,27 +117,34 @@ Invitation states: Pending, Accepted, Declined, Revoked, and optionally Expired.
 
 ### 4.1 Main navigation
 
-The persistent desktop sidebar should contain:
+The persistent desktop sidebar contains:
 
 1. Dashboard
-2. My Projects
-3. My Folders (expandable)
-4. Shared with me (expandable)
-5. Color Library
-6. Notifications
-7. Settings
-8. My Account
-9. Admin Center (administrators only)
+2. Workspace (expandable folder/project tree)
+3. Shared with me (expandable folder/project tree)
+4. Color Library
+5. Identify a color
+6. Contrast Checker
+7. Compare themes
+8. Validation
+9. Typography
+10. Similar colors
+11. Notifications
+12. Settings
+13. My Account
+14. Admin Center (administrators only)
+
+The most specific matching item is highlighted; for example, `/library/identify` highlights **Identify a color**, not **Color Library**.
 
 The sidebar should be collapsible. Expansion state should persist across navigation. On smaller screens, the sidebar should become a drawer or compact navigation surface.
 
 ### 4.2 Folder navigation
 
-- Clicking a folder name opens its folder page.
-- Clicking its chevron only expands or collapses its projects.
-- Expanded folders show child projects and an inline **Add project** action where the current user has permission.
-- Folder context menu: New project, Rename, Manage members, and Delete (Owner only).
-- Shared folders show ownership and the current user's role where useful.
+- Clicking a folder name opens its folder page; clicking its chevron expands or collapses nested folders and projects.
+- Expanded folders show direct projects first, then child folders, with indentation by depth.
+- The Folders page presents the tree with routine management forms collapsed behind a **Manage folder** disclosure; detailed creation, move, rename, member, and delete controls also live on each folder page.
+- Deleting a folder moves its projects to the workspace root by default, or deletes them when that option is cleared; child folders are deleted with their parent through the guarded action.
+- Shared folders show ownership and the current user's effective role where useful.
 
 ### 4.3 Project navigation
 
@@ -148,14 +156,14 @@ The dashboard should provide four quick actions:
 
 - New project
 - Create folder
-- Color name
+- Identify a color
 - Analyze theme.json
 
 Main dashboard sections, in this order:
 
 1. **My Folders** — folder cards with project count and member count.
 2. **Shared with me** — folders shared by other users, showing owner and current role.
-3. **My Projects** — private project cards.
+3. **Root-level projects** — private projects that are not inside a folder.
 4. **Recent activity** — a lightweight summary of accessible recent events.
 
 Project cards should show useful metadata such as project name, last modified date, color count, and font-family count where available. Folder cards should show folder name, number of projects, and member count.
@@ -343,22 +351,23 @@ The Global Color Library is an application-wide collection of canonical colors. 
 
 A canonical entry conceptually contains:
 
-- Exact normalized HEX value.
-- Canonical display name.
-- Unique slug.
-- Naming type: Standard or Descriptive.
-- Alternative names/aliases where appropriate.
-- Naming source/provenance.
-- Algorithm version for generated names.
+- Stable UUID and exact normalized HEX value.
+- Canonical display name and unique slug.
+- Naming type: Standard or Descriptive; the UI does not expose a type filter, but the type is retained internally.
+- Color family and OKLCH lightness, chroma, and hue.
+- Alternative names stored in a dedicated `color_aliases` table; the legacy `aliases` array is kept in sync for existing API responses.
+- Naming source/provenance, algorithm version, approval status, and created/approved-by references.
 - Creation and update timestamps.
 
 There is one canonical record per exact normalized HEX value. Distinct HEX values must never be merged, even when they are perceptually very similar.
 
 ### 7.3 Library interface
 
-Provide grid and list views, with filters for Standard and Descriptive names. Search should support name, slug, alias, full HEX, and partial HEX.
+The library provides a responsive grid view and search by name, slug, or HEX. Standard/descriptive filters were removed from the UI; naming type remains an internal field.
 
-A color detail view should show its swatch, canonical name, slug, HEX, naming type, aliases, and JSON copy action.
+If a HEX search has no canonical match and the input is HEX-like, the library previews a name and shows a **Not in your library yet** note with the suggested name, swatch, source, and an explicit **Add to library** action. Identification itself never writes a canonical record.
+
+A color detail view shows its swatch, canonical name, slug, HEX, naming type, aliases, and JSON copy action.
 
 ### 7.4 Project-level naming
 
@@ -368,12 +377,12 @@ Project palette names and slugs are independently editable. They may differ from
 
 Only application administrators may manage canonical records. Administrators can:
 
-- Correct canonical display names and slugs.
-- Manage aliases and standard dictionary entries.
-- Review ambiguous naming results.
-- Review suggestions to rename existing canonical entries.
-- Inspect aggregate naming evidence and source categories.
-- View canonical change history.
+- Correct canonical display names and slugs; the previous name is preserved as an alias.
+- Add and remove aliases.
+- Change review status, including approving provisional records.
+- Inspect aggregate naming evidence through a privacy-safe function that exposes no project identity.
+- Manage standard dictionary entries and review naming suggestions (Phase E).
+- View canonical change history (Phase E).
 
 Canonical HEX is immutable after record creation. If a HEX value is wrong, it is a different color record, not an edit to the existing record's HEX.
 
@@ -438,7 +447,8 @@ Functional names such as Primary, Secondary, Accent, Background, Foreground, Mai
 - The active learning snapshot reflects the current saved project state.
 - When a project color name changes, replace that project's prior active observation rather than adding a second vote.
 - When a project is deleted, remove its active contribution from the learning dataset.
-- Preserve provenance sufficient for administrators to understand whether evidence came from an imported or manually edited project name, without exposing the originating private project to ordinary users.
+- Preserve provenance with source type (`imported` or `manual`), normalized name, first-observed time, and last-updated time, without exposing the originating private project to ordinary users.
+- Observation identity is stable across saves; syncing updates existing rows and deactivates stale ones instead of deleting and reinserting them.
 
 Manually edited project names are included as valid naming evidence. They are not automatically assigned extra numerical weight unless a later product decision explicitly changes the weighting policy.
 
@@ -448,15 +458,15 @@ For a new input HEX:
 
 1. Normalize and validate the input.
 2. Look up the exact HEX in the canonical library. If found, return the existing record unchanged.
-3. Examine exact-HEX primary naming evidence from all current projects.
-4. If project evidence has strong consensus and yields a valid appearance-based name, use that learned name for the new canonical record.
-5. If learned evidence is insufficient or conflicting, consult the standard color dictionary (CSS named colors plus a curated vocabulary).
-6. If there is no suitable standard match, use the deterministic descriptive naming generator based on color characteristics such as hue, lightness, chroma/saturation, and undertone.
-7. Use perceptually similar project colors as supplementary vocabulary and classification evidence, never as identity matches.
+3. Examine exact-HEX primary naming evidence from all current projects. Strong consensus requires at least three distinct projects and 75% agreement, and functional role labels are excluded.
+4. Consult the standard color dictionary for an exact named-color match.
+5. Search the locally bundled `color-name-list` reference dataset. Candidates are shortlisted by OKLCH family and lightness band, then ranked with CIEDE2000 distance and natural-name quality scoring; the curated `bestof` subset receives a preference bonus.
+6. If no reference name is close enough, use the deterministic descriptive generator based on OKLCH hue family, lightness, and chroma, with modifiers such as Light, Deep, Muted, Vivid, and Soft.
+7. Resolve collisions with natural qualifiers such as Warm, Cool, Soft, Dusty, Vivid, and Muted; if none is unique, use a deterministic `<base> Variant` name flagged for administrator review. Numbered suffixes are never used.
 8. Validate display-name and slug uniqueness.
-9. Persist the canonical record automatically.
+9. Persist the canonical record only when the user explicitly adds it from the Identify page or inline library suggestion; identification alone is read-only.
 
-The exact HEX match always has highest priority. For a previously unseen HEX, strong learned project consensus is preferred over generated naming. The standard dictionary and descriptive generator provide subsequent fallbacks.
+The exact HEX match always has highest priority. For a previously unseen HEX, the order is project consensus, standard dictionary, reference match, then generated descriptive name.
 
 ### 8.6 Naming vocabulary and consistency
 
@@ -482,7 +492,7 @@ Use OKLab/OKLCH-based color analysis for classification and similarity suggestio
 
 ### 8.8 Automatic creation and review
 
-Canonical record creation is automatic. Strong learned consensus may be applied immediately. If evidence is ambiguous, the engine still creates a deterministic descriptive provisional name and places the case in the administrator's review queue.
+Canonical records are created automatically when a project is imported or saved because those flows store the theme's colors. Manual color identification is preview-only: it returns a suggested name but does not create a record until the user explicitly adds it. If evidence is ambiguous, the engine still produces a deterministic provisional name and flags it for administrator review.
 
 Existing canonical records are never silently renamed. If new project evidence indicates a better name, create an administrator recommendation. The administrator may keep the current name, rename the canonical record, or retain alternatives as aliases. Project-specific names must remain unchanged when canonical names are edited.
 
@@ -591,7 +601,7 @@ Administrator-only sections:
 
 Application administrators do not automatically gain ordinary access to every private project document.
 
-## 13. Phase 1 and Phase 2 scope
+## 13. Phase scope and current status
 
 ### 13.1 Phase 1
 
@@ -622,6 +632,19 @@ Application administrators do not automatically gain ordinary access to every pr
 - More extensive visual editing for block-specific palettes, gradients, and duotone definitions.
 - Additional export formats and advanced palette visualization, if validated by user needs.
 
+### 13.3 Color Intelligence Engine
+
+The detailed build specification is `.agents/writing-block.md`.
+
+- **Phase A — Foundation (shipped):** bundled reference dataset, normalization, perceptual analysis, reference matching, descriptive generation, and unit tests.
+- **Phase B — Canonical library (shipped):** richer canonical records, dedicated alias table, admin rename/alias management, RLS, and database tests.
+- **Phase C — Project learning (shipped):** observation provenance, stable observation identity, per-project deduplication, manual rename detection, consensus rules, and privacy-safe aggregate evidence.
+- **Phase D — Application integration (remaining):** confidence levels, alternative suggestions, Colors tab integration, and bulk color operations.
+- **Phase E — Admin intelligence (remaining):** full conflict review interface, canonical history, and naming settings.
+- **Phase F — Verification (remaining):** performance testing, security testing, and full import/export regression.
+
+The nested virtual workspace, inline color naming, and preview-only identification described in this PRD were shipped alongside this work.
+
 ## 14. Product acceptance criteria
 
 The following criteria define expected behavior for the first release.
@@ -634,7 +657,9 @@ The following criteria define expected behavior for the first release.
 - A pending invitee cannot view folder contents until acceptance.
 - Editors can create, edit, and delete projects but cannot manage members or delete the folder.
 - Viewers cannot modify projects.
-- Folder access is inherited by its child projects.
+- Folder access is inherited by its child projects and nested folders.
+- Folders can contain nested folders to unlimited depth, with moves blocked into the same folder or any descendant.
+- Root-level projects remain separate from folder projects and from Shared with me.
 - Shared folders appear under Shared with me after invitation acceptance.
 
 ### 14.2 Import and editing
@@ -658,8 +683,10 @@ The following criteria define expected behavior for the first release.
 - New canonical records are created automatically.
 - Standard and descriptive names are supported; numbered suffixes are prohibited.
 - All projects contribute current naming observations automatically.
-- Manually edited project color names contribute to learning.
+- Manually edited project color names contribute to learning and are recorded as manual evidence.
+- Observations keep a stable identity and first-seen timestamp across saves, and stale observations are deactivated rather than reinserted.
 - Revisions and repeated occurrences do not increase one project's contribution.
+- A HEX that is missing from the library shows an inline suggested name, and identifying a color never creates a canonical record without an explicit Add to library action.
 - Gradient, duotone, global-style, and other recognized color occurrences are extracted as supplementary observations with source context.
 - Functional role labels do not become canonical descriptive color names.
 - Existing canonical names are never silently changed.
@@ -678,11 +705,11 @@ The following criteria define expected behavior for the first release.
 
 The product direction is substantially defined. The following details should be resolved before implementation planning:
 
-1. **Project movement rules:** Who can move a project between My Projects and a folder, and whether Editors can move projects within their current folder.
-2. **Deletion recovery:** Whether project/folder deletion uses a trash/recovery period and how that relates to revision retention.
-3. **Learning confidence thresholds:** What constitutes strong naming consensus versus an ambiguous case requiring administrator review. Thresholds should be tested against the initial reference projects rather than chosen arbitrarily.
-4. **Canonical name collision handling:** The engine should prefer meaningful natural descriptors and administrator review; the exact fallback behavior for extremely close colors that cannot be given clearly distinct natural names should be specified.
-5. **Revision retention defaults:** Define a sensible default and administrator controls before implementation, ensuring recent revisions are protected.
+1. **Project movement rules — resolved.** Owners may move projects between the workspace root and folders they own. Editors may move projects within folders they can edit but not across permission boundaries. Moving a folder into itself or a descendant is blocked. A private-to-shared move requires an explicit confirmation warning.
+2. **Deletion recovery — open.** Whether project/folder deletion uses a trash/recovery period and how that relates to revision retention.
+3. **Learning confidence thresholds — resolved for the current release.** Strong consensus requires naming evidence from at least three distinct projects with 75% agreement, excluding functional role labels. Ambiguous cases use a provisional name and administrator review.
+4. **Canonical name collision handling — resolved for the current release.** Natural OKLCH-derived qualifiers are tried first; if no unique natural name is available, the engine uses a deterministic `<base> Variant` name flagged for administrator review. Numbered suffixes are never used.
+5. **Revision retention defaults — open.** Define a sensible default and administrator controls before implementation, ensuring recent revisions are protected.
 
 ## 16. Explicitly deferred implementation decisions
 
