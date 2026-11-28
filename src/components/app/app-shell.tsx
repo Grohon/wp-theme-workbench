@@ -138,6 +138,15 @@ function isActive(pathname: string, href: string) {
   return pathname === href || pathname.startsWith(`${href}/`);
 }
 
+/** Prefers the most specific nav item, e.g. /library/identify over /library. */
+function mostSpecificActiveHref(pathname: string, items: NavItem[]): string | null {
+  return (
+    items
+      .filter((item) => isActive(pathname, item.href))
+      .sort((a, b) => b.href.length - a.href.length)[0]?.href ?? null
+  );
+}
+
 function NavLink({
   href,
   label,
@@ -405,6 +414,7 @@ function SidebarContent({
   onNavigate?: () => void;
 }) {
   const utilityItems = isAdmin ? [...UTILITY_ITEMS, ADMIN_ITEM] : UTILITY_ITEMS;
+  const activeHref = mostSpecificActiveHref(pathname, [...TOP_ITEMS, ...utilityItems]);
 
   return (
     <div className="flex h-full flex-col gap-3 p-3">
@@ -436,7 +446,7 @@ function SidebarContent({
             key={item.href}
             href={item.href}
             label={item.label}
-            active={isActive(pathname, item.href)}
+            active={item.href === activeHref}
             collapsed={collapsed}
             icon={item.icon}
             onNavigate={onNavigate}
@@ -473,7 +483,7 @@ function SidebarContent({
             key={item.href}
             href={item.href}
             label={item.label}
-            active={isActive(pathname, item.href)}
+            active={item.href === activeHref}
             collapsed={collapsed}
             icon={item.icon}
             onNavigate={onNavigate}
