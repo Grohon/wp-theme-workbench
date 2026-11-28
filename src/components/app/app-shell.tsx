@@ -18,6 +18,7 @@ import {
   LayoutDashboard,
   Menu,
   Palette,
+  Search,
   Settings as SettingsIcon,
   Shield,
   Sun,
@@ -670,11 +671,13 @@ export function AppShell({
             type="button"
             variant="outline"
             size="sm"
-            className="text-muted-foreground"
+            className="shrink-0 text-muted-foreground"
+            aria-label="Search or jump to"
             onClick={() => setCommandOpen(true)}
           >
-            Search or jump to...
-            <kbd className="ml-2 rounded border px-1 text-[10px]">Ctrl K</kbd>
+            <Search className="sm:hidden" />
+            <span className="hidden sm:inline">Search or jump to...</span>
+            <kbd className="ml-2 hidden rounded border px-1 text-[10px] lg:inline">Ctrl K</kbd>
           </Button>
         </header>
         <main className="flex-1 px-4 py-6 sm:px-6">{children}</main>

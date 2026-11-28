@@ -40,7 +40,10 @@ export default async function ProjectsPage() {
       <Card>
         <CardHeader>
           <CardTitle>New project</CardTitle>
-          <CardDescription>Start from scratch. Imports and duplication are added in later steps.</CardDescription>
+          <CardDescription>
+            Start from scratch, then duplicate or move the project from its card menu. Import a
+            theme.json file from the Import page.
+          </CardDescription>
         </CardHeader>
         <CardContent>
           <form action={createProject} className="grid gap-3 sm:grid-cols-[1fr_auto_auto]">

@@ -31,6 +31,10 @@ function formatDate(value: string): string {
   });
 }
 
+function plural(count: number, singular: string, pluralForm = `${singular}s`): string {
+  return `${count} ${count === 1 ? singular : pluralForm}`;
+}
+
 function FolderGrid({ folders, emptyLabel }: { folders: FolderCard[]; emptyLabel: string }) {
   if (folders.length === 0) {
     return (
@@ -50,7 +54,7 @@ function FolderGrid({ folders, emptyLabel }: { folders: FolderCard[]; emptyLabel
               </Link>
             </CardTitle>
             <CardDescription>
-              {folder.projectCount} projects · {folder.memberCount} members
+              {plural(folder.projectCount, "project")} · {plural(folder.memberCount, "member")}
             </CardDescription>
           </CardHeader>
           <CardContent className="flex items-center justify-between text-xs text-muted-foreground">
@@ -67,7 +71,7 @@ function ProjectGrid({ projects }: { projects: ProjectCard[] }) {
   if (projects.length === 0) {
     return (
       <div className="rounded-lg border border-dashed px-4 py-6 text-sm text-muted-foreground">
-        No projects yet. Create one from scratch or import a theme.json file.
+        No root-level projects yet. Create one here, or open a folder to see the projects it contains.
       </div>
     );
   }
@@ -84,7 +88,8 @@ function ProjectGrid({ projects }: { projects: ProjectCard[] }) {
             <CardDescription>Updated {formatDate(project.updatedAt)}</CardDescription>
           </CardHeader>
           <CardContent className="text-xs text-muted-foreground">
-            {project.colorCount} colors · {project.fontFamilyCount} font families
+            {plural(project.colorCount, "color")} ·{" "}
+            {plural(project.fontFamilyCount, "font family", "font families")}
           </CardContent>
         </Card>
       ))}
@@ -142,7 +147,7 @@ export default async function DashboardPage() {
 
       <section className="space-y-3">
         <h2 className="flex items-center gap-2">
-          Workspace projects
+          Root-level projects
           <span className="text-xs font-normal text-muted-foreground" data-tabular>
             {data.privateProjects.length}
           </span>

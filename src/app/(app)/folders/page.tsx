@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { ChevronDown } from "lucide-react";
 import {
   createFolder,
   deleteFolder,
@@ -20,6 +21,10 @@ import { NativeSelect } from "@/components/ui/select-native";
 
 export const metadata: Metadata = { title: "My Folders" };
 export const instant = false;
+
+function plural(count: number, singular: string, pluralForm = `${singular}s`): string {
+  return `${count} ${count === 1 ? singular : pluralForm}`;
+}
 
 function FolderTree({
   folders,
@@ -45,103 +50,125 @@ function FolderTree({
                     </Link>
                   </CardTitle>
                   <CardDescription data-tabular>
-                    {folder.projects.length} projects · {folder.children.length} nested folders ·{" "}
-                    {folder.totalCount} items
+                    {plural(folder.totalCount, "project")} in this branch ·{" "}
+                    {plural(folder.children.length, "nested folder")}
                   </CardDescription>
                 </div>
                 <Badge variant="outline">{folder.role}</Badge>
               </div>
             </CardHeader>
-            <CardContent className="space-y-4">
-              <div className="space-y-1">
-                {members.map((member) => (
-                  <div
-                    key={member.userId}
-                    className="flex flex-wrap items-center justify-between gap-2 rounded-md border px-3 py-2 text-sm"
-                  >
-                    <span>
-                      {member.name} <Badge variant="secondary">{member.role}</Badge>{" "}
+            <CardContent className="space-y-3">
+              {members.length > 0 ? (
+                <div className="flex flex-wrap gap-2">
+                  {members.map((member) => (
+                    <div
+                      key={member.userId}
+                      className="flex items-center gap-2 rounded-md border px-2.5 py-1.5 text-sm"
+                    >
+                      <span className="font-medium">{member.name}</span>
+                      <Badge variant="secondary">{member.role}</Badge>
                       <Badge variant="outline">{member.status}</Badge>
-                    </span>
-                    {folder.role === "owner" && member.role !== "owner" ? (
+                    </div>
+                  ))}
+                </div>
+              ) : null}
+
+              {folder.role === "owner" || folder.role === "editor" ? (
+                <details className="group border-t pt-3">
+                  <summary className="flex cursor-pointer list-none items-center gap-2 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground">
+                    <ChevronDown className="size-4 transition-transform group-open:rotate-180" />
+                    Manage folder
+                  </summary>
+                  <div className="mt-3 grid gap-4 sm:grid-cols-2">
+                    <form action={createFolder} className="space-y-2">
+                      <input type="hidden" name="parentId" value={folder.id} />
+                      <Label htmlFor={`subfolder-${folder.id}`}>New nested folder</Label>
                       <div className="flex gap-2">
-                        <form action={updateFolderMember}>
-                          <input type="hidden" name="folderId" value={folder.id} />
-                          <input type="hidden" name="userId" value={member.userId} />
-                          <input
-                            type="hidden"
-                            name="role"
-                            value={member.role === "editor" ? "viewer" : "editor"}
-                          />
-                          <Button type="submit" size="xs" variant="outline">
-                            Make {member.role === "editor" ? "viewer" : "editor"}
-                          </Button>
-                        </form>
-                        <form action={removeFolderMember}>
-                          <input type="hidden" name="folderId" value={folder.id} />
-                          <input type="hidden" name="userId" value={member.userId} />
-                          <Button type="submit" size="xs" variant="destructive">Remove</Button>
-                        </form>
+                        <Input id={`subfolder-${folder.id}`} name="name" placeholder="Assets" required />
+                        <Button type="submit" size="sm" variant="outline">Add</Button>
+                      </div>
+                    </form>
+                    {folder.role === "owner" ? (
+                      <form action={renameFolder} className="space-y-2">
+                        <input type="hidden" name="folderId" value={folder.id} />
+                        <Label htmlFor={`rename-${folder.id}`}>Rename</Label>
+                        <div className="flex gap-2">
+                          <Input id={`rename-${folder.id}`} name="name" defaultValue={folder.name} required />
+                          <Button type="submit" size="sm" variant="outline">Save</Button>
+                        </div>
+                      </form>
+                    ) : null}
+                    {folder.role === "owner" ? (
+                      <form action={inviteFolderMember} className="space-y-2">
+                        <input type="hidden" name="folderId" value={folder.id} />
+                        <Label htmlFor={`invite-${folder.id}`}>Invite by email</Label>
+                        <div className="flex gap-2">
+                          <Input id={`invite-${folder.id}`} name="email" type="email" required />
+                          <NativeSelect name="role" defaultValue="editor" className="w-28">
+                            <option value="editor">Editor</option>
+                            <option value="viewer">Viewer</option>
+                          </NativeSelect>
+                          <Button type="submit" size="sm">Invite</Button>
+                        </div>
+                      </form>
+                    ) : null}
+                    {folder.role === "owner" ? (
+                      <div className="space-y-2 sm:col-span-2">
+                        <p className="text-sm font-medium">Member access</p>
+                        {members.filter((member) => member.role !== "owner").length === 0 ? (
+                          <p className="text-sm text-muted-foreground">No additional members.</p>
+                        ) : (
+                          members
+                            .filter((member) => member.role !== "owner")
+                            .map((member) => (
+                              <div
+                                key={member.userId}
+                                className="flex flex-wrap items-center justify-between gap-2 rounded-md border px-3 py-2 text-sm"
+                              >
+                                <span>{member.name}</span>
+                                <div className="flex gap-2">
+                                  <form action={updateFolderMember}>
+                                    <input type="hidden" name="folderId" value={folder.id} />
+                                    <input type="hidden" name="userId" value={member.userId} />
+                                    <input
+                                      type="hidden"
+                                      name="role"
+                                      value={member.role === "editor" ? "viewer" : "editor"}
+                                    />
+                                    <Button type="submit" size="xs" variant="outline">
+                                      Make {member.role === "editor" ? "viewer" : "editor"}
+                                    </Button>
+                                  </form>
+                                  <form action={removeFolderMember}>
+                                    <input type="hidden" name="folderId" value={folder.id} />
+                                    <input type="hidden" name="userId" value={member.userId} />
+                                    <Button type="submit" size="xs" variant="destructive">Remove</Button>
+                                  </form>
+                                </div>
+                              </div>
+                            ))
+                        )}
                       </div>
                     ) : null}
                   </div>
-                ))}
-              </div>
+                </details>
+              ) : null}
 
-              {folder.role === "owner" || folder.role === "editor" ? (
-                <div className="grid gap-4 sm:grid-cols-2">
-                  <form action={createFolder} className="space-y-2">
-                    <input type="hidden" name="parentId" value={folder.id} />
-                    <Label htmlFor={`subfolder-${folder.id}`}>New nested folder</Label>
-                    <div className="flex gap-2">
-                      <Input id={`subfolder-${folder.id}`} name="name" placeholder="Assets" required />
-                      <Button type="submit" size="sm" variant="outline">Add</Button>
-                    </div>
-                  </form>
-                  {folder.role === "owner" ? (
-                    <form action={renameFolder} className="space-y-2">
-                      <input type="hidden" name="folderId" value={folder.id} />
-                      <Label htmlFor={`rename-${folder.id}`}>Rename</Label>
-                      <div className="flex gap-2">
-                        <Input id={`rename-${folder.id}`} name="name" defaultValue={folder.name} required />
-                        <Button type="submit" size="sm" variant="outline">Save</Button>
-                      </div>
-                    </form>
-                  ) : null}
-                  {folder.role === "owner" ? (
-                    <form action={inviteFolderMember} className="space-y-2">
-                      <input type="hidden" name="folderId" value={folder.id} />
-                      <Label htmlFor={`invite-${folder.id}`}>Invite by email</Label>
-                      <div className="flex gap-2">
-                        <Input id={`invite-${folder.id}`} name="email" type="email" required />
-                        <NativeSelect name="role" defaultValue="editor" className="w-28">
-                          <option value="editor">Editor</option>
-                          <option value="viewer">Viewer</option>
-                        </NativeSelect>
-                        <Button type="submit" size="sm">Invite</Button>
-                      </div>
-                    </form>
-                  ) : null}
-                  {folder.role === "owner" ? (
-                    <form action={deleteFolder} className="space-y-2 sm:col-span-2">
-                      <input type="hidden" name="folderId" value={folder.id} />
-                      <Label htmlFor={`delete-${folder.id}`}>Delete folder</Label>
-                      <div className="flex flex-wrap items-center gap-3">
-                        <label className="flex items-center gap-2 text-sm">
-                          <input
-                            id={`delete-${folder.id}`}
-                            type="checkbox"
-                            name="moveProjects"
-                            value="true"
-                            defaultChecked
-                          />
-                          Move contained projects to workspace root
-                        </label>
-                        <Button type="submit" size="sm" variant="destructive">Delete</Button>
-                      </div>
-                    </form>
-                  ) : null}
-                </div>
+              {folder.role === "owner" ? (
+                <form action={deleteFolder} className="flex flex-wrap items-center gap-3 border-t pt-3">
+                  <input type="hidden" name="folderId" value={folder.id} />
+                  <label htmlFor={`delete-${folder.id}`} className="flex items-center gap-2 text-xs text-muted-foreground">
+                    <input
+                      id={`delete-${folder.id}`}
+                      type="checkbox"
+                      name="moveProjects"
+                      value="true"
+                      defaultChecked
+                    />
+                    Move contained projects to workspace root
+                  </label>
+                  <Button type="submit" size="sm" variant="destructive">Delete</Button>
+                </form>
               ) : null}
 
               {folder.children.length > 0 ? (
