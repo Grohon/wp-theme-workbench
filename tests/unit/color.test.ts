@@ -75,6 +75,32 @@ describe("naming", () => {
     });
   });
 
+  it("counts at most one naming vote per project", () => {
+    expect(consensusName([
+      { projectId: "a", name: "Slate Blue" },
+      { projectId: "a", name: "Slate Blue" },
+      { projectId: "b", name: "Ocean" },
+      { projectId: "c", name: "Ocean" },
+    ])).toBeNull();
+  });
+
+  it("requires agreement from at least three projects", () => {
+    expect(consensusName([
+      { projectId: "a", name: "Slate Blue" },
+      { projectId: "a", name: "Slate Blue" },
+      { projectId: "b", name: "Slate Blue" },
+    ])).toBeNull();
+  });
+
+  it("rejects conflicting project names", () => {
+    expect(consensusName([
+      { projectId: "a", name: "Slate Blue" },
+      { projectId: "b", name: "Slate Blue" },
+      { projectId: "c", name: "Ocean" },
+      { projectId: "d", name: "Ocean" },
+    ])).toBeNull();
+  });
+
   it("rejects functional role labels as naming votes", () => {
     expect(consensusName([
       { projectId: "a", name: "Primary" },

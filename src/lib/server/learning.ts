@@ -79,56 +79,126 @@ export async function ensureCanonical(hex: string): Promise<void> {
   if (error) throw new Error(error.message);
 }
 
+type ExistingObservation = {
+  id: string;
+  hex: string;
+  name: string | null;
+  is_primary: boolean;
+  source_kind: string;
+  source_path: string;
+  active: boolean;
+  source_type: string;
+};
+
+function observationKey(observation: {
+  hex: string;
+  isPrimary: boolean;
+  sourceKind: string;
+  sourcePath: string;
+}): string {
+  return observation.isPrimary
+    ? `primary:${observation.hex}`
+    : `supplementary:${observation.hex}:${observation.sourceKind}:${observation.sourcePath}`;
+}
+
 export async function syncProjectObservations(
   projectId: string,
   document: ThemeDocument,
 ): Promise<void> {
   const observations = extractColorObservations(document);
   const primaryByHex = new Map<string, (typeof observations)[number]>();
-  const supplementary: (typeof observations)[number][] = [];
+  const supplementary = new Map<string, (typeof observations)[number]>();
 
   for (const observation of observations) {
     if (observation.isPrimary && !primaryByHex.has(observation.hex)) {
       primaryByHex.set(observation.hex, observation);
     } else if (!observation.isPrimary) {
-      supplementary.push(observation);
+      const key = observationKey(observation);
+      if (!supplementary.has(key)) supplementary.set(key, observation);
     }
   }
 
-  for (const hex of new Set([...primaryByHex.keys(), ...supplementary.map((item) => item.hex)])) {
+  for (const hex of new Set([
+    ...primaryByHex.keys(),
+    ...[...supplementary.values()].map((item) => item.hex),
+  ])) {
     await ensureCanonical(hex);
   }
 
   const service = createServiceClient();
-  const { error: deleteError } = await service
+  const { data: existingRows, error: fetchError } = await service
     .from("color_observations")
-    .delete()
+    .select("id, hex, name, is_primary, source_kind, source_path, active, source_type")
     .eq("project_id", projectId);
-  if (deleteError) throw new Error(deleteError.message);
+  if (fetchError) throw new Error(fetchError.message);
 
-  const rows = [
-    ...Array.from(primaryByHex.values()).map((observation) => ({
+  const existing = (existingRows ?? []) as ExistingObservation[];
+  const existingByKey = new Map<string, ExistingObservation>();
+  for (const row of existing) {
+    if (!row.active) continue;
+    existingByKey.set(
+      row.is_primary
+        ? `primary:${row.hex}`
+        : `supplementary:${row.hex}:${row.source_kind}:${row.source_path}`,
+      row,
+    );
+  }
+
+  const now = new Date().toISOString();
+  const desiredKeys = new Set<string>();
+  const desired = [...Array.from(primaryByHex.values()), ...Array.from(supplementary.values())];
+
+  for (const observation of desired) {
+    const key = observationKey(observation);
+    desiredKeys.add(key);
+    const current = existingByKey.get(key);
+    const normalizedName = observation.name ? observation.name.trim().toLowerCase() : null;
+    const sourceType =
+      current?.source_type === "manual" || (current !== undefined && current.name !== observation.name)
+        ? "manual"
+        : "imported";
+    const payload = {
       project_id: projectId,
       hex: observation.hex,
       name: observation.name,
-      is_primary: true,
+      normalized_name: normalizedName,
+      is_primary: observation.isPrimary,
       source_kind: observation.sourceKind,
       source_path: observation.sourcePath,
       active: true,
-    })),
-    ...supplementary.map((observation) => ({
-      project_id: projectId,
-      hex: observation.hex,
-      name: null,
-      is_primary: false,
-      source_kind: observation.sourceKind,
-      source_path: observation.sourcePath,
-      active: true,
-    })),
-  ];
+      source_type: sourceType,
+      observed_at: now,
+      last_updated_at: now,
+    };
 
-  if (rows.length > 0) {
-    const { error } = await service.from("color_observations").insert(rows);
+    if (current) {
+      const { error } = await service
+        .from("color_observations")
+        .update(payload)
+        .eq("id", current.id);
+      if (error) throw new Error(error.message);
+    } else {
+      const { error } = await service.from("color_observations").insert({
+        ...payload,
+        first_observed_at: now,
+      });
+      if (error) throw new Error(error.message);
+    }
+  }
+
+  for (const row of existing) {
+    if (!row.active) continue;
+    const key = observationKey({
+      hex: row.hex,
+      isPrimary: row.is_primary,
+      sourceKind: row.source_kind,
+      sourcePath: row.source_path,
+    });
+    if (desiredKeys.has(key)) continue;
+    const { error } = await service
+      .from("color_observations")
+      .update({ active: false, last_updated_at: now })
+      .eq("id", row.id);
     if (error) throw new Error(error.message);
   }
 }

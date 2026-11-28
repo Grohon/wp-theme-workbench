@@ -203,6 +203,10 @@ try {
       "owner reads folder project",
       (await count("select count(*)::int n from public.projects where id = $1", [folderProjectId])) === 1,
     );
+    check(
+      "ordinary user cannot read admin color evidence",
+      (await count("select count(*)::int n from public.admin_color_evidence('#123456')")) === 0,
+    );
     step("owner: folder read done");
     await expectSuccess("owner can invite a folder member", () =>
       client.query(
