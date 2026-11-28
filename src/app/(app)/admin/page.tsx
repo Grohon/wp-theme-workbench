@@ -1,7 +1,14 @@
 import type { Metadata } from "next";
-import { setAdminStatus, setCanonicalReviewStatus } from "@/lib/actions/admin";
+import {
+  addCanonicalAlias,
+  removeCanonicalAlias,
+  renameCanonicalColor,
+  setAdminStatus,
+  setCanonicalReviewStatus,
+} from "@/lib/actions/admin";
 import { getAdminData } from "@/lib/data/admin";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 
@@ -54,30 +61,77 @@ export default async function AdminPage() {
       <Card>
         <CardHeader>
           <CardTitle>Canonical colors</CardTitle>
-          <CardDescription>HEX values are immutable; review status can be changed.</CardDescription>
+          <CardDescription>
+            HEX identities are immutable. Names, aliases, and review status are administrator-managed.
+          </CardDescription>
         </CardHeader>
-        <CardContent className="space-y-2">
-          {data.colors.map((color) => (
-            <div key={color.hex} className="flex flex-wrap items-center justify-between gap-2 rounded-md border px-3 py-2 text-sm">
-              <div className="flex items-center gap-3">
-                <span className="h-6 w-6 rounded border" style={{ backgroundColor: color.hex }} />
-                <div>
-                  <p>{color.name} <span className="font-mono text-xs text-muted-foreground">{color.hex}</span></p>
-                  <p className="text-xs text-muted-foreground">{color.algorithm_version}</p>
+        <CardContent className="space-y-3">
+          {data.colors.map((color) => {
+            const aliases = data.aliases.filter((alias) => alias.hex === color.hex);
+            return (
+              <div key={color.hex} className="space-y-3 rounded-md border px-3 py-3 text-sm">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-3">
+                    <span className="h-6 w-6 rounded border" style={{ backgroundColor: color.hex }} />
+                    <div>
+                      <p>
+                        {color.name} <span className="font-mono text-xs text-muted-foreground">{color.hex}</span>
+                      </p>
+                      <p className="text-xs text-muted-foreground">
+                        {color.color_family ?? "Unclassified"} · {color.algorithm_version}
+                      </p>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <Badge variant="outline">{color.review_status}</Badge>
+                    {color.review_status !== "approved" ? (
+                      <form action={setCanonicalReviewStatus}>
+                        <input type="hidden" name="hex" value={color.hex} />
+                        <input type="hidden" name="status" value="approved" />
+                        <Button type="submit" size="xs">Approve</Button>
+                      </form>
+                    ) : null}
+                  </div>
                 </div>
-              </div>
-              <div className="flex items-center gap-2">
-                <Badge variant="outline">{color.review_status}</Badge>
-                {color.review_status !== "approved" ? (
-                  <form action={setCanonicalReviewStatus}>
+                <div className="flex flex-wrap items-end gap-2">
+                  <form action={renameCanonicalColor} className="flex flex-wrap items-end gap-2">
                     <input type="hidden" name="hex" value={color.hex} />
-                    <input type="hidden" name="status" value="approved" />
-                    <Button type="submit" size="xs">Approve</Button>
+                    <div className="space-y-1">
+                      <label className="text-xs text-muted-foreground" htmlFor={`rename-${color.hex}`}>
+                        Canonical name
+                      </label>
+                      <Input id={`rename-${color.hex}`} name="name" defaultValue={color.name} className="h-8 w-44" />
+                    </div>
+                    <Button type="submit" size="xs" variant="outline">Save name</Button>
                   </form>
+                  <form action={addCanonicalAlias} className="flex flex-wrap items-end gap-2">
+                    <input type="hidden" name="hex" value={color.hex} />
+                    <div className="space-y-1">
+                      <label className="text-xs text-muted-foreground" htmlFor={`alias-${color.hex}`}>
+                        Add alias
+                      </label>
+                      <Input id={`alias-${color.hex}`} name="alias" placeholder="Alternate name" className="h-8 w-40" required />
+                    </div>
+                    <Button type="submit" size="xs" variant="outline">Add</Button>
+                  </form>
+                </div>
+                {aliases.length > 0 ? (
+                  <div className="flex flex-wrap gap-2">
+                    {aliases.map((alias) => (
+                      <div key={alias.id} className="flex items-center gap-2 rounded-md border px-2 py-1 text-xs">
+                        <span>{alias.alias}</span>
+                        <form action={removeCanonicalAlias}>
+                          <input type="hidden" name="hex" value={color.hex} />
+                          <input type="hidden" name="aliasId" value={alias.id} />
+                          <Button type="submit" size="xs" variant="ghost">Remove</Button>
+                        </form>
+                      </div>
+                    ))}
+                  </div>
                 ) : null}
               </div>
-            </div>
-          ))}
+            );
+          })}
         </CardContent>
       </Card>
 

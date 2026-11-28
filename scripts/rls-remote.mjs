@@ -181,6 +181,10 @@ try {
      values ('#123456', 'RLS Test Blue', 'rls-test-blue', 'descriptive', '1.0.0')`,
   );
   await client.query(
+    `insert into public.color_aliases (hex, alias, alias_normalized)
+     values ('#123456', 'RLS Alias', 'rls alias')`,
+  );
+  await client.query(
     `insert into public.color_observations
        (project_id, hex, name, is_primary, source_kind, source_path)
      values ($1, '#123456', 'RLS Test Blue', true, 'palette', 'settings.color.palette[0]')`,
@@ -245,6 +249,19 @@ try {
         [folderId, ADMIN],
       ),
     );
+    check(
+      "editor reads canonical aliases",
+      (await count("select count(*)::int n from public.color_aliases where hex = '#123456'")) === 1,
+    );
+    check(
+      "editor cannot rename canonical color",
+      (await client.query("update public.canonical_colors set name = 'Editor Blue' where hex = '#123456'")).rowCount === 0,
+    );
+    await expectFailure("editor cannot add canonical alias", () =>
+      client.query(
+        "insert into public.color_aliases (hex, alias, alias_normalized) values ('#123456', 'Editor Alias', 'editor alias')",
+      ),
+    );
   });
 
   step("viewer assertions");
@@ -301,6 +318,20 @@ try {
       (await count(
         "select count(*)::int n from public.admin_color_evidence('#123456')",
       )) === 1,
+    );
+    check(
+      "admin reads canonical aliases",
+      (await count("select count(*)::int n from public.color_aliases where hex = '#123456'")) === 1,
+    );
+    check(
+      "admin can rename canonical color",
+      (await client.query("update public.canonical_colors set name = 'Admin Blue' where hex = '#123456'")).rowCount === 1,
+    );
+    check(
+      "admin can add canonical alias",
+      (await client.query(
+        "insert into public.color_aliases (hex, alias, alias_normalized) values ('#123456', 'Admin Alias', 'admin alias')",
+      )).rowCount === 1,
     );
   });
 

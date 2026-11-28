@@ -10,7 +10,7 @@ export async function getAdminData() {
   if (!user.isAdmin) redirect("/dashboard");
   const supabase = await createClient();
 
-  const [users, colors, recommendations, activities] = await Promise.all([
+  const [users, colors, aliases, recommendations, activities] = await Promise.all([
     supabase
       .from("profiles")
       .select("id, email, display_name, first_name, last_name, is_admin, created_at")
@@ -18,9 +18,14 @@ export async function getAdminData() {
       .limit(200),
     supabase
       .from("canonical_colors")
-      .select("hex, name, slug, naming_type, review_status, algorithm_version")
+      .select("hex, name, slug, naming_type, review_status, algorithm_version, color_family, oklch_l, oklch_c, oklch_h, aliases")
       .order("created_at", { ascending: false })
       .limit(200),
+    supabase
+      .from("color_aliases")
+      .select("id, hex, alias")
+      .order("alias", { ascending: true })
+      .limit(500),
     supabase
       .from("naming_recommendations")
       .select("id, hex, suggested_name, status, created_at")
@@ -36,6 +41,7 @@ export async function getAdminData() {
   return {
     users: users.data ?? [],
     colors: colors.data ?? [],
+    aliases: aliases.data ?? [],
     recommendations: recommendations.data ?? [],
     activities: activities.data ?? [],
   };

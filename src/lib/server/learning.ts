@@ -1,5 +1,6 @@
 import "server-only";
 import { extractColorObservations, nameHex, slugify, uniqueName } from "@/lib/domain/color";
+import { analyzeColor } from "@/lib/domain/color/analysis";
 import { bestReferenceName } from "@/lib/domain/color/reference";
 import type { ThemeDocument } from "@/lib/domain/theme-json";
 import { createServiceClient } from "@/lib/supabase/service";
@@ -60,6 +61,7 @@ export async function ensureCanonical(hex: string): Promise<void> {
     slug = slugify(name);
   }
 
+  const analysis = analyzeColor(hex);
   const { error } = await service.from("canonical_colors").insert({
     hex,
     name,
@@ -69,6 +71,10 @@ export async function ensureCanonical(hex: string): Promise<void> {
     source: decision.decision.source,
     algorithm_version: decision.decision.algorithmVersion,
     review_status: decision.decision.reviewRequired ? "provisional" : "approved",
+    color_family: analysis?.family ?? null,
+    oklch_l: analysis?.oklch.l ?? null,
+    oklch_c: analysis?.oklch.c ?? null,
+    oklch_h: analysis?.oklch.h ?? null,
   });
   if (error) throw new Error(error.message);
 }
