@@ -49,7 +49,25 @@ export function LibraryBrowser() {
       </div>
       {error ? <p className="text-sm text-destructive">{error}</p> : null}
       {colors.length === 0 ? (
-        <p className="text-sm text-muted-foreground">No colors found.</p>
+        <div className="space-y-2 rounded-lg border border-dashed px-4 py-6">
+          <p className="text-sm text-muted-foreground">
+            {query.trim()
+              ? `No canonical color matches “${query.trim()}”.`
+              : "No colors found."}
+          </p>
+          {/^#?[0-9a-f]{3}(?:[0-9a-f]{3})?$/i.test(query.trim()) ? (
+            <Link
+              href={`/library/identify?hex=${encodeURIComponent(query.trim())}`}
+              className="text-sm font-medium text-primary underline underline-offset-4"
+            >
+              Suggest a name for this color
+            </Link>
+          ) : (
+            <Link href="/library/identify" className="text-sm font-medium text-primary underline underline-offset-4">
+              Name a color
+            </Link>
+          )}
+        </div>
       ) : (
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           {colors.map((color) => (

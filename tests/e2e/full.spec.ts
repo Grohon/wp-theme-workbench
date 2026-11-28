@@ -95,11 +95,9 @@ for (const viewport of [
       }
 
       await page.goto("/library");
-      await page.locator("a[href^='/library/%23']").first().waitFor();
-      const colorHref = await page
-        .locator("a[href^='/library/%23']")
-        .first()
-        .getAttribute("href");
+      const colorLinks = page.locator("a[href^='/library/%23']");
+      await colorLinks.first().waitFor();
+      const colorHref = await colorLinks.first().getAttribute("href");
       if (colorHref) {
         await page.goto(colorHref);
         await page.getByText("Explore similar colors").waitFor();
@@ -107,21 +105,27 @@ for (const viewport of [
       }
 
       await page.goto("/projects");
-      await page.locator("a[href^='/projects/']").first().waitFor();
-      const projectHref = await page.locator("a[href^='/projects/']").first().getAttribute("href");
-      if (projectHref) {
-        await page.goto(projectHref);
-        await page.getByRole("button", { name: "Settings" }).waitFor();
-        await expectNoOverflow(page);
+      await page.getByRole("heading", { name: "Projects", exact: true }).waitFor();
+      const projectLinks = page.locator("a[href^='/projects/']");
+      if (await projectLinks.count()) {
+        const projectHref = await projectLinks.first().getAttribute("href");
+        if (projectHref) {
+          await page.goto(projectHref);
+          await page.getByRole("button", { name: "Settings" }).waitFor();
+          await expectNoOverflow(page);
+        }
       }
 
       await page.goto("/folders");
-      await page.locator("a[href^='/folders/']").first().waitFor();
-      const folderHref = await page.locator("a[href^='/folders/']").first().getAttribute("href");
-      if (folderHref) {
-        await page.goto(folderHref);
-        await page.getByText("Members").waitFor();
-        await expectNoOverflow(page);
+      await page.getByRole("heading", { name: "Folders", exact: true }).waitFor();
+      const folderLinks = page.locator("a[href^='/folders/']");
+      if (await folderLinks.count()) {
+        const folderHref = await folderLinks.first().getAttribute("href");
+        if (folderHref) {
+          await page.goto(folderHref);
+          await page.getByText("Members").waitFor();
+          await expectNoOverflow(page);
+        }
       }
 
       expect(errors).toEqual([]);

@@ -16,8 +16,8 @@ type Decision = {
   review_status?: string;
 };
 
-export function IdentifyForm() {
-  const [hex, setHex] = useState("");
+export function IdentifyForm({ initialHex = "" }: { initialHex?: string }) {
+  const [hex, setHex] = useState(initialHex);
   const [decision, setDecision] = useState<Decision | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
