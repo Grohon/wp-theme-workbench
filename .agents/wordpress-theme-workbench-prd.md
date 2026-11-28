@@ -1,8 +1,8 @@
 # WordPress Theme Workbench — Product Requirements Document
 
 **Document type:** Product / functional requirements  
-**Status:** All shipped phases complete; all product-policy decisions resolved  
-**Version:** 1.3  
+**Status:** Approved-ready; all shipped phases complete and all product decisions resolved  
+**Version:** 1.4  
 **Date:** 28 November 2026  
 **Working product name:** WordPress Theme Workbench (name not finalized)
 
@@ -95,7 +95,7 @@ The Owner has full control of the folder and its membership. Editors may create,
 ### 3.4 Private projects and folders
 
 - Each user has a personal **Workspace** root. Projects may live directly at the root or inside folders.
-- Root-level projects are private by default and are listed under **Root-level projects** on the dashboard.
+- Root projects are private by default and are listed under **Root projects** on the dashboard.
 - Each user may create folders they own. Folders may contain nested folders and projects to unlimited depth.
 - Moving a folder into itself or one of its descendants is blocked by a cycle guard.
 - Roles are inherited from the nearest ancestor with an explicit membership; personal root folders remain separate from **Shared with me**.
@@ -112,6 +112,15 @@ The Owner has full control of the folder and its membership. Editors may create,
 6. The Owner may revoke a pending invitation or remove an accepted member.
 
 Invitation states: Pending, Accepted, Declined, Revoked, and optionally Expired.
+
+### 3.6 Nested folder permissions
+
+- A user's **effective role** for a folder is the role from the nearest ancestor with a direct accepted membership, walking upward from the folder itself. If no membership is found and the folder is in the user's Workspace, the user is the Owner.
+- A direct accepted membership on a child folder overrides an inherited role for that user. A direct role may reduce or preserve access, but must never grant a role higher than the granting folder Owner holds. An inherited Owner cannot be downgraded on a descendant folder.
+- A nested folder may be shared independently of its parent by any user who is Owner of that folder, including a parent Owner acting through inheritance.
+- An independently shared nested folder appears under **Shared with me** for its invitees even when they have no access to its parent. Only the minimal ancestor path needed for a breadcrumb is visible; sibling folders, ancestor projects, and unrelated content remain hidden.
+- The Owner of a folder may manage memberships for that folder and its descendants. Editors and Viewers cannot manage memberships at any level. A parent Owner retains administrative control over all descendants.
+- When a folder is moved, effective roles for the moved subtree are recomputed. The move must present a permission-impact preview listing users who would gain or lose access, require explicit confirmation, and must never expose unrelated projects or folders through inheritance.
 
 ## 4. Information architecture and navigation
 
@@ -164,7 +173,7 @@ Main dashboard sections, in this order:
 
 1. **My Folders** — folder cards with project count and member count.
 2. **Shared with me** — folders shared by other users, showing owner and current role.
-3. **Root-level projects** — private projects that are not inside a folder.
+3. **Root projects** — private projects stored directly in the Workspace root.
 4. **Recent activity** — a lightweight summary of accessible recent events.
 
 Project cards should show useful metadata such as project name, last modified date, color count, and font-family count where available. Folder cards should show folder name, number of projects, and member count.
@@ -183,7 +192,7 @@ Users can create projects in three ways:
 2. Import a `theme.json` file or content.
 3. Duplicate an existing project.
 
-The project creation flow asks for a destination: My Projects or a folder the user can edit. Creating a project from inside a folder should preselect that folder.
+The project creation flow asks for a destination: the Workspace root or a folder the user can edit. Creating a project from inside a folder should preselect that folder.
 
 ### 5.2 Project metadata
 
@@ -191,7 +200,7 @@ A project should have application-level metadata distinct from the WordPress the
 
 - Project name.
 - Optional description.
-- Parent folder, if any; otherwise it belongs to My Projects.
+- Parent folder, if any; otherwise it is a Root project in the Workspace.
 - Creator.
 - Created and last-modified timestamps.
 - Last-modified user.
@@ -313,21 +322,21 @@ The importer supports:
 2. Replace an existing project.
 3. Merge into an existing project.
 
-Only projects the current user can edit should be available as destinations. Context should provide sensible defaults: from a folder, preselect that folder; from My Projects, preselect My Projects.
+Only projects the current user can edit should be available as destinations. Context should provide sensible defaults: from a folder, preselect that folder; from the Workspace, preselect the Workspace root.
 
 ### 6.5 Merge policy
 
-Imported values take priority when a property conflicts. Existing properties absent from the imported document remain untouched.
+Incoming-wins remains the rule: imported values take priority when a property conflicts.
 
-Recommended merge behavior:
+- **Omission vs explicit deletion:** a property absent from the imported document is preserved unchanged. An explicit `null`, empty object, or empty array in the imported document replaces the existing value and is shown as an explicit deletion in the review.
+- **Objects:** recursively merged; omitted keys remain untouched.
+- **Primitive values:** imported value replaces the existing value.
+- **WordPress arrays with stable identifiers:** merge by the WordPress-specific identifier. Palette entries, font families, font sizes, and similar preset collections merge by `slug`; other recognized collections use their documented stable key where available. Imported entries replace matching entries, new imported entries are appended, and existing entries absent from the imported array are preserved unless the imported array is explicitly empty.
+- **Arrays without reliable identifiers:** imported array replaces the existing array, and the review must call this out.
+- **Ordering:** preserve the order of existing entries that are not replaced; append new imported entries in imported order. An explicitly empty imported array clears the collection.
+- **Unknown properties:** preserved unless explicitly replaced by an imported value at the same path.
 
-- Objects: recursively merge.
-- Primitive values: imported value replaces existing value.
-- Arrays with stable identifiers such as slugs: merge by identifier; imported entries replace matching entries and new imported entries are added.
-- Arrays without reliable identifiers: imported array replaces the existing array.
-- Preserve unrelated existing properties.
-
-The review screen must clearly explain added, updated, preserved, and removed values. The array behavior above is the default functional rule and should be verified against representative WordPress `theme.json` structures before release.
+The review screen must clearly explain added, updated, preserved, and explicitly deleted values. Representative real-world `theme.json` fixtures — including palettes, font families, gradients, duotone, and block styles — must be used to verify these array rules before release.
 
 ### 6.6 Review and commit
 
@@ -398,7 +407,7 @@ Every current project in the application contributes automatically. There is no 
 
 This includes:
 
-- Private projects under My Projects.
+- Private Root projects in the Workspace.
 - Projects in folders owned by the current user.
 - Projects in folders shared with the current user.
 - Newly created, imported, duplicated, and edited projects.
@@ -443,12 +452,15 @@ Functional names such as Primary, Secondary, Accent, Background, Foreground, Mai
 ### 8.4 Counting and deduplication
 
 - One project contributes at most one active primary naming vote per unique HEX. Duplicate palette occurrences and multiple appearances of the same color do not multiply that project's vote.
-- If one project contains multiple different explicit names for the same HEX, retain the source details for diagnosis, but do not count those as multiple independent project votes.
+- If one project contains multiple different explicit names for the same HEX, that project **abstains** from primary consensus for that HEX. Source details are retained for diagnosis, but the project contributes no primary vote.
+- The 75% agreement denominator is the number of eligible projects: distinct projects with exactly one valid primary name for that exact HEX after functional-label exclusion. Projects that abstain are not counted in the denominator.
+- Ties, fewer than the configured minimum of eligible projects, or agreement below the configured threshold mean no consensus. Naming then continues to the standard dictionary, reference dataset, and descriptive fallback; ambiguous results are flagged for administrator review.
+- Only exact normalized HEX identity contributes to consensus. Perceptually similar colors never contribute votes or identity to a different HEX.
 - Revisions are not independent votes.
 - Repeated occurrences of the same HEX in one project do not increase that project's contribution.
 - The active learning snapshot reflects the current saved project state.
 - When a project color name changes, replace that project's prior active observation rather than adding a second vote.
-- When a project is deleted, remove its active contribution from the learning dataset.
+- When a project is soft-deleted, deactivate its active contribution; restoring the project recreates observations from its current saved document.
 - Preserve provenance with source type (`imported` or `manual`), normalized name, first-observed time, and last-updated time, without exposing the originating private project to ordinary users.
 - Observation identity is stable across saves; syncing updates existing rows and deactivates stale ones instead of deleting and reinserting them.
 
@@ -466,7 +478,7 @@ For a new input HEX:
 6. If no reference name is close enough, use the deterministic descriptive generator based on OKLCH hue family, lightness, and chroma, with modifiers such as Light, Deep, Muted, Vivid, and Soft.
 7. Resolve collisions with natural qualifiers such as Warm, Cool, Soft, Dusty, Vivid, and Muted; if none is unique, use a deterministic `<base> Variant` name flagged for administrator review. Numbered suffixes are never used.
 8. Validate display-name and slug uniqueness.
-9. Persist the canonical record only when the user explicitly adds it from the Identify page or inline library suggestion; identification alone is read-only.
+9. Persist automatically for project creation, import, duplication, or saved project changes that encounter this HEX. Standalone identification is preview-only and persists only when the user explicitly chooses **Add to library** from the Identify page or inline library suggestion.
 
 The exact HEX match always has highest priority. For a previously unseen HEX, the order is project consensus, standard dictionary, reference match, then generated descriptive name.
 
@@ -494,7 +506,7 @@ Use OKLab/OKLCH-based color analysis for classification and similarity suggestio
 
 ### 8.8 Automatic creation and review
 
-Canonical records are created automatically when a project is imported or saved because those flows store the theme's colors. Manual color identification is preview-only: it returns a suggested name but does not create a record until the user explicitly adds it. If evidence is ambiguous, the engine still produces a deterministic provisional name and flags it for administrator review.
+Canonical records are created automatically when a project is created, imported, duplicated, or saved because those flows store the theme's colors. Manual color identification is preview-only: it returns a suggested name but does not create a record until the user explicitly adds it. If evidence is ambiguous, the engine still produces a deterministic provisional name and flags it for administrator review.
 
 Existing canonical records are never silently renamed. If new project evidence indicates a better name, create an administrator recommendation. The administrator may keep the current name, rename the canonical record, or retain alternatives as aliases. Project-specific names must remain unchanged when canonical names are edited.
 
@@ -580,15 +592,58 @@ A confirmation step is required. Deletion is a soft delete: the project moves to
 
 ### 11.2 Folder deletion
 
-Only the folder Owner can delete a folder. By default, its contained projects move to the workspace root. A separate explicit option soft-deletes them with the folder. Child folders are soft-deleted with their parent. Restoring a folder restores its nested folders and any projects that were deleted with it.
+Only the folder Owner can delete a folder. The full recursive behavior, including descendant projects, retained parent relationships, and restoration, is defined in §11.4.
 
-### 11.3 Project movement
+### 11.3 Project and folder movement
 
-Owners may move projects between the workspace root and folders they own. Editors may move projects within folders they can edit but not across permission boundaries. A private-to-shared move requires an explicit confirmation warning, and moving a folder into itself or a descendant is blocked by a cycle guard.
+Owners may move projects between the Workspace root and folders they own. Editors may move projects within folders they can edit but not across permission boundaries. A private-to-shared move requires an explicit confirmation warning.
 
-### 11.4 Trash
+Folder movement follows the same rules applied to a subtree:
+
+- A folder may be moved within an owned hierarchy without changing its descendants' membership records.
+- Moving a folder into the Workspace root, into Shared with me, or across permission boundaries requires authorization from both the source and destination Owners and an explicit confirmation.
+- Cross-boundary moves must state what happens to existing memberships: memberships that no longer apply are removed, and no new membership is inferred for unrelated users.
+- Effective descendant permissions are recomputed after the move and shown in a permission-impact preview before confirmation.
+- Moving a folder into itself or any descendant is blocked by a cycle guard.
+- The folder and its entire subtree move atomically; a partial move is never acceptable.
+
+### 11.4 Recursive folder deletion and restoration
+
+Deleting a folder operates on the whole subtree:
+
+- With the default option, all descendant projects — not only direct children — move to the Workspace root.
+- With the explicit delete-contents option, descendant projects are soft-deleted together with the folder.
+- Nested folders are soft-deleted, retain their original `parent_id` values, and are never orphaned or detached silently.
+- Restoring a folder reconstructs its original hierarchy by restoring its nested folders in place.
+- Projects that were moved to the Workspace root during deletion stay at the root after restoration; they are not moved back automatically. Users may move them deliberately afterward.
+- Active color-learning observations for soft-deleted projects are deactivated. Restoring a project restores its observations from its current saved document.
+
+Never silently lose or orphan a descendant folder or project.
+
+### 11.5 Project ownership and operational authority
+
+The project creator is provenance metadata, not the sole owner of the project's lifecycle. Folder permissions govern operational access:
+
+- A Root project is managed by its creator while it remains in the Workspace root.
+- A project inside a folder is managed according to the effective folder role of the current folder hierarchy, not by historical creation alone.
+- Delete and restore authorization use current permissions. A former creator who no longer has folder access cannot delete or restore that project.
+- Folder Owners and Editors may delete folder projects; only Owners may delete or restore folders.
+
+### 11.6 Trash
 
 The Trash page lists deleted projects and folders with the remaining recovery time and a restore action. Ordinary users can restore only items they are authorized to manage. Administrators can purge items whose recovery window has expired.
+
+### 11.7 Account deletion and owned resources
+
+Account deletion must not leave orphaned folders, projects, or undefined membership states.
+
+- Before deletion, the user must resolve ownership of every folder they own. An eligible recipient is an accepted Owner or Editor of that folder; the user may promote a recipient to Owner before deleting the account.
+- If no eligible recipient exists, the folder and its subtree are soft-deleted into Trash with the standard recovery window rather than being left without an Owner.
+- Root projects created by the user are soft-deleted into Trash.
+- Projects in folders are governed by the folder resolution above; undeleted folders retain their projects.
+- Shared memberships held by the deleting user are removed. If that leaves a folder without an Owner, the folder is soft-deleted.
+- Canonical colors and aggregate naming intelligence remain; no private project metadata is exposed. Audit actors are anonymized when the account is removed.
+- The confirmation screen must list the resources that will be transferred, soft-deleted, or have memberships removed.
 
 ## 12. Settings and user experience
 
@@ -619,7 +674,7 @@ Application administrators do not automatically gain ordinary access to every pr
 ### 13.1 Phase 1
 
 - Authentication, open registration, and user profiles.
-- Dashboard, sidebar, My Projects, My Folders, and Shared with me.
+- Dashboard, sidebar with Workspace, My Folders, Shared with me, and Trash.
 - Folder sharing, invitations, and Owner/Editor/Viewer permissions.
 - Project creation, duplication, deletion, and metadata.
 - `theme.json` upload, URL snapshot/optional refresh, and paste.
@@ -648,7 +703,7 @@ Application administrators do not automatically gain ordinary access to every pr
 
 ### 13.3 Color Intelligence Engine
 
-The detailed build specification is `.agents/writing-block.md`.
+The completed Color Intelligence Engine phases are summarized below; implementation details live in the codebase and README.
 
 - **Phase A — Foundation (shipped):** bundled reference dataset, normalization, perceptual analysis, reference matching, descriptive generation, and unit tests.
 - **Phase B — Canonical library (shipped):** richer canonical records, dedicated alias table, admin rename/alias management, RLS, and database tests.
@@ -673,7 +728,10 @@ The following criteria define expected behavior for the first release.
 - Viewers cannot modify projects.
 - Folder access is inherited by its child projects and nested folders.
 - Folders can contain nested folders to unlimited depth, with moves blocked into the same folder or any descendant.
-- Root-level projects remain separate from folder projects and from Shared with me.
+- Effective folder roles come from the nearest accepted ancestor membership; a direct child membership overrides an inherited role without granting higher authority than the folder Owner.
+- An independently shared nested folder appears under Shared with me with only the minimal ancestor path visible.
+- Folder moves show a permission-impact preview, require confirmation across permission boundaries, and move the subtree atomically.
+- Root projects remain separate from folder projects and from Shared with me.
 - Shared folders appear under Shared with me after invitation acceptance.
 
 ### 14.2 Import and editing
@@ -683,6 +741,7 @@ The following criteria define expected behavior for the first release.
 - New project names are suggested but require confirmation.
 - Replace and merge show a preview before committing.
 - Merge gives imported conflicting values priority and preserves unrelated existing properties.
+- Merge uses WordPress-specific stable identifiers for recognized arrays, preserves existing ordering, and distinguishes omitted properties from explicit deletion.
 - The raw JSON editor and visual editor remain synchronized.
 - Unknown JSON properties survive edits to recognized settings.
 - Save failure does not discard pending changes.
@@ -694,12 +753,13 @@ The following criteria define expected behavior for the first release.
 - Similarity never merges different HEX values.
 - Canonical records are shared across the application.
 - Project-specific names can differ from canonical names.
-- New canonical records are created automatically.
+- Creating, importing, duplicating, or saving a project automatically creates missing canonical records for encountered colors; standalone identification never persists a record without explicit Add to library.
 - Standard and descriptive names are supported; numbered suffixes are prohibited.
 - All projects contribute current naming observations automatically.
 - Manually edited project color names contribute to learning and are recorded as manual evidence.
 - Observations keep a stable identity and first-seen timestamp across saves, and stale observations are deactivated rather than reinserted.
 - Revisions and repeated occurrences do not increase one project's contribution.
+- A project with conflicting names for the same HEX abstains from consensus; the threshold is calculated over eligible projects, and only exact normalized HEX identity contributes.
 - A HEX that is missing from the library shows an inline suggested name, and identifying a color never creates a canonical record without an explicit Add to library action.
 - Naming suggestions expose confidence, alternatives, and evidence in the Identify page and Colors tab.
 - Administrators can review provisional naming suggestions, adjust consensus thresholds, and inspect a naming audit history.
@@ -716,6 +776,8 @@ The following criteria define expected behavior for the first release.
 - Restoring a revision does not erase later revisions.
 - A stale editor session cannot silently overwrite a newer saved revision.
 - Deleted projects and folders appear in Trash and can be restored within the recovery window.
+- Restoring a folder reconstructs its nested hierarchy; projects moved to the Workspace root during deletion remain there unless moved deliberately.
+- Soft-deleted projects have their active color observations deactivated, and restoration recreates observations from the current saved document.
 - Revision pruning preserves the initial revision, current head, most recent 10 revisions, and all revisions from the configured recent-days window.
 - Activity history records meaningful events and does not log every keystroke.
 
@@ -742,6 +804,22 @@ This PRD intentionally does not select or define:
 - Detailed algorithm implementation or code-level data structures.
 
 These belong in a later technical design and implementation specification, after the product requirements are approved.
+
+---
+
+## 17. Change summary for v1.4
+
+- Clarified canonical-color persistence: automatic on project creation/import/save, preview-only on standalone identification, never a silent rename of an existing canonical record (§7.3, §8.5, §8.8, §14.3).
+- Defined nested-folder permission inheritance, child overrides, independent sharing, ancestor visibility, member management, and move-time permission previews (§3.6).
+- Defined folder movement authorization, permission-impact preview, atomic subtree movement, and cycle prevention (§11.3).
+- Clarified recursive folder deletion and restoration, hierarchy reconstruction, root-project handling, and observation deactivation/restoration (§11.4).
+- Distinguished project creator provenance from current folder-based operational authority for deletion and restoration (§11.5).
+- Refined theme.json merge rules for WordPress stable identifiers, ordering, omission vs explicit deletion, unknown-property preservation, and required fixtures (§6.5).
+- Clarified consensus abstention, denominator, ties, insufficient evidence, and exact-HEX-only contribution (§8.4).
+- Defined account-deletion ownership transfer, soft-delete fallback, membership cleanup, and anonymized audit actors (§11.7).
+- Standardized terminology to Workspace, Root projects, My Folders, Shared with me, and Trash throughout.
+
+**Remaining unresolved product decisions:** none.
 
 ---
 
