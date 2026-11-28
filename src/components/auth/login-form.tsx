@@ -1,9 +1,9 @@
 "use client";
+import { SubmitButton } from "@/components/ui/submit-button";
 
 import Link from "next/link";
 import { useEffect, useActionState } from "react";
 import { signIn } from "@/lib/actions/auth";
-import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -53,9 +53,9 @@ export function LoginForm() {
             </Label>
           </div>
           {state.error ? <p className="text-sm text-destructive">{state.error}</p> : null}
-          <Button type="submit" className="w-full" disabled={pending || state.success}>
+          <SubmitButton type="submit" className="w-full" disabled={pending || state.success}>
             {pending || state.success ? "Signing in..." : "Sign in"}
-          </Button>
+          </SubmitButton>
         </form>
         <div className="mt-4 flex justify-between text-sm text-muted-foreground">
           <Link href="/forgot-password" className="hover:underline">

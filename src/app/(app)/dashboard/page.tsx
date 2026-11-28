@@ -4,6 +4,7 @@ import { Palette, FileJson2, FolderPlus, Plus } from "lucide-react";
 import { getDashboardData, type FolderCard, type ProjectCard } from "@/lib/data/dashboard";
 import { userDisplayName } from "@/lib/user";
 import { buttonVariants } from "@/components/ui/button";
+import { PendingLink } from "@/components/app/pending-link";
 import { Badge } from "@/components/ui/badge";
 import { IdentifyForm } from "@/components/library/identify-form";
 import {
@@ -115,10 +116,10 @@ export default async function DashboardPage() {
         {quickActions.map((action) => {
           const Icon = action.icon;
           return (
-            <Link key={action.href} href={action.href} className={buttonVariants({ variant: "outline" })}>
+            <PendingLink key={action.href} href={action.href} className={buttonVariants({ variant: "outline" })}>
               <Icon />
               {action.label}
-            </Link>
+            </PendingLink>
           );
         })}
       </section>

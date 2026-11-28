@@ -1,9 +1,9 @@
+import { SubmitButton } from "@/components/ui/submit-button";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { respondToInvitation } from "@/lib/actions/folders";
 import { getFoldersData, type MemberItem } from "@/lib/data/folders";
 import type { SidebarFolder } from "@/lib/data/navigation";
-import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 
 export const metadata: Metadata = { title: "Shared with me" };
@@ -69,12 +69,12 @@ export default async function SharedPage() {
                 <form action={respondToInvitation}>
                   <input type="hidden" name="folderId" value={invitation.folderId} />
                   <input type="hidden" name="status" value="accepted" />
-                  <Button type="submit" size="sm">Accept</Button>
+                  <SubmitButton type="submit" size="sm">Accept</SubmitButton>
                 </form>
                 <form action={respondToInvitation}>
                   <input type="hidden" name="folderId" value={invitation.folderId} />
                   <input type="hidden" name="status" value="declined" />
-                  <Button type="submit" size="sm" variant="outline">Decline</Button>
+                  <SubmitButton type="submit" size="sm" variant="outline">Decline</SubmitButton>
                 </form>
               </div>
             </div>

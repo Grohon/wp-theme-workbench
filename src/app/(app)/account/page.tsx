@@ -1,3 +1,4 @@
+import { SubmitButton } from "@/components/ui/submit-button";
 import type { Metadata } from "next";
 import { NativeSelect } from "@/components/ui/select-native";
 import { connection } from "next/server";
@@ -10,7 +11,6 @@ import {
 import { createClient } from "@/lib/supabase/server";
 import { listUserSessions, sessionIdFromJwt } from "@/lib/server/sessions";
 import { ResetPasswordForm } from "@/components/auth/reset-password-form";
-import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -68,7 +68,7 @@ export default async function AccountPage() {
               </NativeSelect>
             </div>
             <div className="sm:col-span-2">
-              <Button type="submit">Save profile</Button>
+              <SubmitButton type="submit">Save profile</SubmitButton>
             </div>
           </form>
         </CardContent>
@@ -108,9 +108,9 @@ export default async function AccountPage() {
               ) : null}
             </div>
             <form action={signOutOtherSessions}>
-              <Button type="submit" size="sm" variant="outline">
+              <SubmitButton type="submit" size="sm" variant="outline">
                 Sign out other sessions
-              </Button>
+              </SubmitButton>
             </form>
           </CardContent>
         </Card>
@@ -130,7 +130,7 @@ export default async function AccountPage() {
               <Input id="delete-confirmation" name="confirmation" placeholder="DELETE" required />
             </div>
             <div className="flex items-end">
-              <Button type="submit" variant="destructive">Delete account</Button>
+              <SubmitButton type="submit" variant="destructive">Delete account</SubmitButton>
             </div>
           </form>
         </CardContent>

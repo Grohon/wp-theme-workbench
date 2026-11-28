@@ -1,9 +1,9 @@
 "use client";
+import { SubmitButton } from "@/components/ui/submit-button";
 
 import Link from "next/link";
 import { useEffect, useActionState } from "react";
 import { signUp } from "@/lib/actions/auth";
-import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -52,9 +52,9 @@ export function RegisterForm() {
           </div>
           {state.error ? <p className="text-sm text-destructive">{state.error}</p> : null}
           {state.message ? <p className="text-sm text-muted-foreground">{state.message}</p> : null}
-          <Button type="submit" className="w-full" disabled={pending}>
+          <SubmitButton type="submit" className="w-full" disabled={pending}>
             {pending ? "Creating..." : "Create account"}
-          </Button>
+          </SubmitButton>
         </form>
         <p className="mt-4 text-sm text-muted-foreground">
           Already registered?{" "}

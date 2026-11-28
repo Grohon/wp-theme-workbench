@@ -91,4 +91,4 @@ Account settings include last sign-in, active sessions, sign out other sessions,
 
 The Playwright suite covers desktop and mobile layout/overflow across every route, mobile navigation, auth, folder/project lifecycle, Trash, project editor with autosave, revisions, color suggestions, and bulk palette operations, analyzer/import, color tools including preview-only identification, diagnostics, typography, settings, account, notifications, and access control.
 
-All Color Intelligence Engine phases A–F are complete, and all product-policy decisions in PRD §15 are resolved. See `.agents/implementation-plan.md`.
+All Color Intelligence Engine phases A–F are complete, and all product-policy decisions in PRD §15 are resolved. Color search filters the locally cached library instantly; navigation links and form submissions show pending indicators so interactions never appear stalled. See `.agents/implementation-plan.md`.

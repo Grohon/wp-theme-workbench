@@ -1,3 +1,4 @@
+import { SubmitButton } from "@/components/ui/submit-button";
 import type { Metadata } from "next";
 import { connection } from "next/server";
 import { requireUser } from "@/lib/auth";
@@ -7,7 +8,6 @@ import {
   respondToFolderInvitation,
 } from "@/lib/actions/notifications";
 import { createClient } from "@/lib/supabase/server";
-import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 
@@ -40,7 +40,7 @@ export default async function NotificationsPage() {
           <p className="text-muted-foreground">Invitations, role changes, and security events.</p>
         </div>
         <form action={markAllNotificationsRead}>
-          <Button type="submit" size="sm" variant="outline">Mark all read</Button>
+          <SubmitButton type="submit" size="sm" variant="outline">Mark all read</SubmitButton>
         </form>
       </header>
 
@@ -72,19 +72,19 @@ export default async function NotificationsPage() {
                       <form action={respondToFolderInvitation}>
                         <input type="hidden" name="folderId" value={payload.folderId} />
                         <input type="hidden" name="status" value="accepted" />
-                        <Button type="submit" size="sm">Accept</Button>
+                        <SubmitButton type="submit" size="sm">Accept</SubmitButton>
                       </form>
                       <form action={respondToFolderInvitation}>
                         <input type="hidden" name="folderId" value={payload.folderId} />
                         <input type="hidden" name="status" value="declined" />
-                        <Button type="submit" size="sm" variant="outline">Decline</Button>
+                        <SubmitButton type="submit" size="sm" variant="outline">Decline</SubmitButton>
                       </form>
                     </>
                   ) : null}
                   {unread ? (
                     <form action={markNotificationRead}>
                       <input type="hidden" name="id" value={notification.id} />
-                      <Button type="submit" size="sm" variant="ghost">Mark read</Button>
+                      <SubmitButton type="submit" size="sm" variant="ghost">Mark read</SubmitButton>
                     </form>
                   ) : null}
                 </CardContent>

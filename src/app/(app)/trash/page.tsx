@@ -1,7 +1,7 @@
+import { SubmitButton } from "@/components/ui/submit-button";
 import type { Metadata } from "next";
 import { purgeDeletedWorkspace, restoreFolder, restoreProject } from "@/lib/actions/trash";
 import { getTrashData } from "@/lib/data/trash";
-import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 
@@ -28,7 +28,7 @@ export default async function TrashPage() {
         </div>
         {data.isAdmin ? (
           <form action={purgeDeletedWorkspace}>
-            <Button type="submit" variant="destructive" size="sm">Purge expired items</Button>
+            <SubmitButton type="submit" variant="destructive" size="sm">Purge expired items</SubmitButton>
           </form>
         ) : null}
       </header>
@@ -54,7 +54,7 @@ export default async function TrashPage() {
                   <Badge variant="outline">{remaining(project.deletedAt, data.trashDays)}</Badge>
                   <form action={restoreProject}>
                     <input type="hidden" name="projectId" value={project.id} />
-                    <Button type="submit" size="xs">Restore</Button>
+                    <SubmitButton type="submit" size="xs">Restore</SubmitButton>
                   </form>
                 </div>
               </div>
@@ -82,7 +82,7 @@ export default async function TrashPage() {
                   <Badge variant="outline">{remaining(folder.deletedAt, data.trashDays)}</Badge>
                   <form action={restoreFolder}>
                     <input type="hidden" name="folderId" value={folder.id} />
-                    <Button type="submit" size="xs">Restore</Button>
+                    <SubmitButton type="submit" size="xs">Restore</SubmitButton>
                   </form>
                 </div>
               </div>

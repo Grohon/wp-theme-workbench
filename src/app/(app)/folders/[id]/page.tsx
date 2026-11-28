@@ -1,3 +1,4 @@
+import { SubmitButton } from "@/components/ui/submit-button";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { createProject } from "@/lib/actions/projects";
@@ -11,7 +12,6 @@ import {
 import { getFolderDetail } from "@/lib/data/folder-detail";
 import { flattenFolderTree, getNavigationData } from "@/lib/data/navigation";
 import { requireUser } from "@/lib/auth";
-import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
@@ -73,7 +73,7 @@ export default async function FolderDetailPage({ params }: { params: Promise<{ i
                 <Label htmlFor="folder-project-name">New project</Label>
                 <Input id="folder-project-name" name="name" placeholder="Client theme" required />
               </div>
-              <Button type="submit">Create project</Button>
+              <SubmitButton type="submit">Create project</SubmitButton>
             </form>
             <form action={createFolder} className="grid gap-2 sm:items-end">
               <input type="hidden" name="parentId" value={data.folder.id} />
@@ -81,7 +81,7 @@ export default async function FolderDetailPage({ params }: { params: Promise<{ i
                 <Label htmlFor="subfolder-name">New nested folder</Label>
                 <Input id="subfolder-name" name="name" placeholder="Assets" required />
               </div>
-              <Button type="submit">Create folder</Button>
+              <SubmitButton type="submit">Create folder</SubmitButton>
             </form>
           </CardContent>
         </Card>
@@ -171,7 +171,7 @@ export default async function FolderDetailPage({ params }: { params: Promise<{ i
               <Label htmlFor="folder-rename">Name</Label>
               <div className="flex gap-2">
                 <Input id="folder-rename" name="name" defaultValue={data.folder.name} required />
-                <Button type="submit">Save</Button>
+                <SubmitButton type="submit">Save</SubmitButton>
               </div>
             </form>
             <form action={moveFolder} className="space-y-2">
@@ -185,7 +185,7 @@ export default async function FolderDetailPage({ params }: { params: Promise<{ i
                     <option key={folder.id} value={folder.id}>{folder.label}</option>
                   ))}
               </NativeSelect>
-              <Button type="submit" size="sm">Move folder</Button>
+              <SubmitButton type="submit" size="sm">Move folder</SubmitButton>
             </form>
             <form action={deleteFolder} className="space-y-2 sm:col-span-2">
               <input type="hidden" name="folderId" value={data.folder.id} />
@@ -195,7 +195,7 @@ export default async function FolderDetailPage({ params }: { params: Promise<{ i
                   <input id="folder-delete" type="checkbox" name="moveProjects" value="true" defaultChecked />
                   Move contained projects to workspace root
                 </label>
-                <Button type="submit" variant="destructive" size="sm">Delete</Button>
+                <SubmitButton type="submit" variant="destructive" size="sm">Delete</SubmitButton>
               </div>
             </form>
           </CardContent>
@@ -225,7 +225,7 @@ export default async function FolderDetailPage({ params }: { params: Promise<{ i
                   <option value="viewer">Viewer</option>
                 </NativeSelect>
               </div>
-              <Button type="submit">Invite</Button>
+              <SubmitButton type="submit">Invite</SubmitButton>
             </form>
           </CardContent>
         </Card>

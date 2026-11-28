@@ -1,4 +1,5 @@
 "use client";
+import { SubmitButton } from "@/components/ui/submit-button";
 
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
@@ -40,6 +41,7 @@ import {
 import type { AppUser } from "@/lib/user";
 import { userDisplayName } from "@/lib/user";
 import { Button, buttonVariants } from "@/components/ui/button";
+import { PendingHint, PendingLink } from "@/components/app/pending-link";
 import { Input } from "@/components/ui/input";
 import {
   Dialog,
@@ -190,6 +192,7 @@ function NavLink({
           {count}
         </span>
       ) : null}
+      <PendingHint />
     </Link>
   );
 }
@@ -508,13 +511,13 @@ function SidebarContent({
           ) : null}
         </div>
         <form action={signOut}>
-          <Button
+          <SubmitButton
             type="submit"
             variant="ghost"
             className={cn("w-full justify-start", collapsed && "justify-center px-0")}
           >
             {!collapsed ? "Sign out" : <X />}
-          </Button>
+          </SubmitButton>
         </form>
       </div>
     </div>
@@ -719,7 +722,7 @@ export function AppShell({
           />
           <div className="max-h-72 space-y-1 overflow-y-auto">
             {commandEntries.map((entry) => (
-              <Link
+              <PendingLink
                 key={entry.href}
                 href={entry.href}
                 className={buttonVariants({ variant: "ghost" })}
@@ -729,7 +732,7 @@ export function AppShell({
                 }}
               >
                 {entry.label}
-              </Link>
+              </PendingLink>
             ))}
             {commandEntries.length === 0 ? (
               <p className="px-2 py-4 text-sm text-muted-foreground">No matches.</p>

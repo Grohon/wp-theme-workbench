@@ -1,10 +1,11 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
+import { Skeleton } from "@/components/ui/skeleton";
 
 type ColorRecord = {
   hex: string;
@@ -26,9 +27,13 @@ type Decision = {
 
 const HEX_QUERY = /^#?[0-9a-f]{3}(?:[0-9a-f]{3})?$/i;
 
+/** The library is small; keep it in memory so every keystroke filters instantly. */
+let colorCache: ColorRecord[] | null = null;
+
 export function LibraryBrowser() {
   const [query, setQuery] = useState("");
-  const [colors, setColors] = useState<ColorRecord[]>([]);
+  const [allColors, setAllColors] = useState<ColorRecord[]>(colorCache ?? []);
+  const [loadingColors, setLoadingColors] = useState(colorCache === null);
   const [error, setError] = useState<string | null>(null);
   const [suggestion, setSuggestion] = useState<{ query: string; decision: Decision } | null>(null);
   const [suggestingQuery, setSuggestingQuery] = useState<string | null>(null);
@@ -36,64 +41,88 @@ export function LibraryBrowser() {
   const [adding, setAdding] = useState(false);
   const requestRef = useRef(0);
 
-  const fetchColors = useCallback(async (value: string, requestId: number) => {
-    const params = new URLSearchParams();
-    if (value) params.set("q", value);
-    const response = await fetch(`/api/library/colors?${params.toString()}`);
-    const payload = (await response.json()) as { colors?: ColorRecord[]; error?: string };
-    if (requestId !== requestRef.current) return null;
-    if (!response.ok || payload.error) {
-      setError(payload.error ?? "Could not load colors.");
-      setColors([]);
-      return null;
-    }
-    const found = payload.colors ?? [];
-    setColors(found);
-    setError(null);
-    return found;
+  useEffect(() => {
+    if (colorCache) return;
+    const controller = new AbortController();
+    void (async () => {
+      try {
+        const response = await fetch("/api/library/colors", { signal: controller.signal });
+        const payload = (await response.json()) as { colors?: ColorRecord[]; error?: string };
+        if (!response.ok || payload.error) throw new Error(payload.error ?? "Could not load colors.");
+        colorCache = payload.colors ?? [];
+        setAllColors(colorCache);
+        setError(null);
+      } catch {
+        if (!controller.signal.aborted) setError("Could not load colors.");
+      } finally {
+        if (!controller.signal.aborted) setLoadingColors(false);
+      }
+    })();
+    return () => controller.abort();
   }, []);
 
-  const fetchSuggestion = useCallback(async (value: string, requestId: number) => {
-    const response = await fetch("/api/colors/identify", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ hex: value, preview: true }),
-    });
-    const payload = (await response.json()) as { decision?: Decision; error?: string };
-    if (requestId !== requestRef.current) return null;
-    if (!response.ok || !payload.decision) {
-      setSuggestError({ query: value, message: payload.error ?? "Could not suggest a name." });
-      return null;
-    }
-    setSuggestError(null);
-    return payload.decision;
-  }, []);
+  const trimmedQuery = query.trim();
+  const normalizedQuery = trimmedQuery.toLowerCase();
+
+  const colors = !normalizedQuery
+    ? allColors
+    : allColors.filter(
+        (color) =>
+          color.name.toLowerCase().includes(normalizedQuery) ||
+          color.slug.toLowerCase().includes(normalizedQuery) ||
+          color.hex.toLowerCase().includes(normalizedQuery.replace(/^#/, "")),
+      );
+
+  const needsSuggestion = HEX_QUERY.test(trimmedQuery) && colors.length === 0;
 
   useEffect(() => {
+    if (!needsSuggestion) return;
     const requestId = ++requestRef.current;
-    const value = query.trim();
 
-    const timer = window.setTimeout(() => {
-      void (async () => {
-        try {
-          const found = await fetchColors(value, requestId);
-          if (requestId !== requestRef.current || found === null || found.length > 0) return;
-          if (!HEX_QUERY.test(value)) return;
-          setSuggestingQuery(value);
-          const preview = await fetchSuggestion(value, requestId);
-          if (requestId === requestRef.current && preview) {
-            setSuggestion({ query: value, decision: preview });
-          }
-        } catch {
-          if (requestId === requestRef.current) setError("Could not load colors.");
-        } finally {
-          if (requestId === requestRef.current) setSuggestingQuery(null);
+    void (async () => {
+      try {
+        const response = await fetch("/api/colors/identify", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ hex: trimmedQuery, preview: true }),
+        });
+        const payload = (await response.json()) as { decision?: Decision; error?: string };
+        if (requestId !== requestRef.current) return;
+        if (!response.ok || !payload.decision) {
+          setSuggestError({ query: trimmedQuery, message: payload.error ?? "Could not suggest a name." });
+          return;
         }
-      })();
-    }, 200);
+        setSuggestError(null);
+        setSuggestion({ query: trimmedQuery, decision: payload.decision });
+      } catch {
+        if (requestId === requestRef.current) {
+          setSuggestError({ query: trimmedQuery, message: "Could not suggest a name." });
+        }
+      } finally {
+        if (requestId === requestRef.current) setSuggestingQuery(null);
+      }
+    })();
 
-    return () => window.clearTimeout(timer);
-  }, [query, fetchColors, fetchSuggestion]);
+    return () => {
+      requestRef.current += 1;
+    };
+  }, [needsSuggestion, trimmedQuery]);
+
+  function handleQueryChange(value: string) {
+    setQuery(value);
+    const next = value.trim();
+    setSuggestion(null);
+    setSuggestError(null);
+    setSuggestingQuery(HEX_QUERY.test(next) ? next : null);
+  }
+
+  async function refreshColors() {
+    const response = await fetch("/api/library/colors", { cache: "no-store" });
+    const payload = (await response.json()) as { colors?: ColorRecord[]; error?: string };
+    if (!response.ok || payload.error) throw new Error(payload.error ?? "Could not refresh library.");
+    colorCache = payload.colors ?? [];
+    setAllColors(colorCache);
+  }
 
   async function addToLibrary() {
     if (!suggestion) return;
@@ -109,10 +138,12 @@ export function LibraryBrowser() {
         setError(payload.error ?? "Could not add color to the library.");
         return;
       }
-      const requestId = ++requestRef.current;
+      requestRef.current += 1;
       setSuggestion(null);
       setSuggestError(null);
-      await fetchColors(query.trim(), requestId);
+      setSuggestingQuery(null);
+      await refreshColors();
+      setError(null);
     } catch {
       setError("Could not add color to the library.");
     } finally {
@@ -120,24 +151,34 @@ export function LibraryBrowser() {
     }
   }
 
-  const trimmedQuery = query.trim();
   const currentSuggestion = suggestion?.query === trimmedQuery ? suggestion.decision : null;
   const isSuggesting = suggestingQuery === trimmedQuery;
-  const currentSuggestError =
-    suggestError?.query === trimmedQuery ? suggestError.message : null;
+  const currentSuggestError = suggestError?.query === trimmedQuery ? suggestError.message : null;
 
   return (
     <div className="mx-auto w-full max-w-6xl space-y-5">
       <div className="flex flex-wrap gap-2">
         <Input
           value={query}
-          onChange={(event) => setQuery(event.target.value)}
+          onChange={(event) => handleQueryChange(event.target.value)}
           placeholder="Search name, slug, or HEX"
           className="max-w-sm"
+          aria-label="Search colors"
         />
       </div>
       {error ? <p className="text-sm text-destructive">{error}</p> : null}
-      {colors.length === 0 ? (
+
+      {loadingColors ? (
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4" aria-label="Loading colors">
+          {Array.from({ length: 8 }).map((_, index) => (
+            <div key={index} className="space-y-2 rounded-lg border p-3">
+              <Skeleton className="h-16 w-full rounded-md" />
+              <Skeleton className="h-4 w-20" />
+              <Skeleton className="h-3 w-16" />
+            </div>
+          ))}
+        </div>
+      ) : colors.length === 0 ? (
         <div className="space-y-3 rounded-lg border border-dashed px-4 py-6">
           {currentSuggestion ? (
             <>
@@ -174,8 +215,8 @@ export function LibraryBrowser() {
           ) : (
             <>
               <p className="text-sm text-muted-foreground">
-                {query.trim()
-                  ? `No canonical color matches “${query.trim()}”.`
+                {trimmedQuery
+                  ? `No canonical color matches “${trimmedQuery}”.`
                   : "No colors found."}
               </p>
               {isSuggesting ? (
@@ -184,9 +225,9 @@ export function LibraryBrowser() {
               {currentSuggestError ? (
                 <p className="text-sm text-destructive">{currentSuggestError}</p>
               ) : null}
-              {HEX_QUERY.test(query.trim()) ? (
+              {HEX_QUERY.test(trimmedQuery) ? (
                 <Link
-                  href={`/library/identify?hex=${encodeURIComponent(query.trim())}`}
+                  href={`/library/identify?hex=${encodeURIComponent(trimmedQuery)}`}
                   className="text-sm font-medium text-primary underline underline-offset-4"
                 >
                   Suggest a name for this color

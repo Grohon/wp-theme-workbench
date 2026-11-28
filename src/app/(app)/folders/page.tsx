@@ -1,3 +1,4 @@
+import { SubmitButton } from "@/components/ui/submit-button";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ChevronDown } from "lucide-react";
@@ -12,7 +13,6 @@ import {
 } from "@/lib/actions/folders";
 import { getFoldersData, type MemberItem } from "@/lib/data/folders";
 import type { SidebarFolder } from "@/lib/data/navigation";
-import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
@@ -85,7 +85,7 @@ function FolderTree({
                       <Label htmlFor={`subfolder-${folder.id}`}>New nested folder</Label>
                       <div className="flex gap-2">
                         <Input id={`subfolder-${folder.id}`} name="name" placeholder="Assets" required />
-                        <Button type="submit" size="sm" variant="outline">Add</Button>
+                        <SubmitButton type="submit" size="sm" variant="outline">Add</SubmitButton>
                       </div>
                     </form>
                     {folder.role === "owner" ? (
@@ -94,7 +94,7 @@ function FolderTree({
                         <Label htmlFor={`rename-${folder.id}`}>Rename</Label>
                         <div className="flex gap-2">
                           <Input id={`rename-${folder.id}`} name="name" defaultValue={folder.name} required />
-                          <Button type="submit" size="sm" variant="outline">Save</Button>
+                          <SubmitButton type="submit" size="sm" variant="outline">Save</SubmitButton>
                         </div>
                       </form>
                     ) : null}
@@ -108,7 +108,7 @@ function FolderTree({
                             <option value="editor">Editor</option>
                             <option value="viewer">Viewer</option>
                           </NativeSelect>
-                          <Button type="submit" size="sm">Invite</Button>
+                          <SubmitButton type="submit" size="sm">Invite</SubmitButton>
                         </div>
                       </form>
                     ) : null}
@@ -135,14 +135,14 @@ function FolderTree({
                                       name="role"
                                       value={member.role === "editor" ? "viewer" : "editor"}
                                     />
-                                    <Button type="submit" size="xs" variant="outline">
+                                    <SubmitButton type="submit" size="xs" variant="outline">
                                       Make {member.role === "editor" ? "viewer" : "editor"}
-                                    </Button>
+                                    </SubmitButton>
                                   </form>
                                   <form action={removeFolderMember}>
                                     <input type="hidden" name="folderId" value={folder.id} />
                                     <input type="hidden" name="userId" value={member.userId} />
-                                    <Button type="submit" size="xs" variant="destructive">Remove</Button>
+                                    <SubmitButton type="submit" size="xs" variant="destructive">Remove</SubmitButton>
                                   </form>
                                 </div>
                               </div>
@@ -167,7 +167,7 @@ function FolderTree({
                     />
                     Move contained projects to workspace root
                   </label>
-                  <Button type="submit" size="sm" variant="destructive">Delete</Button>
+                  <SubmitButton type="submit" size="sm" variant="destructive">Delete</SubmitButton>
                 </form>
               ) : null}
 
@@ -211,12 +211,12 @@ export default async function FoldersPage() {
                 <form action={respondToInvitation}>
                   <input type="hidden" name="folderId" value={invitation.folderId} />
                   <input type="hidden" name="status" value="accepted" />
-                  <Button type="submit" size="sm">Accept</Button>
+                  <SubmitButton type="submit" size="sm">Accept</SubmitButton>
                 </form>
                 <form action={respondToInvitation}>
                   <input type="hidden" name="folderId" value={invitation.folderId} />
                   <input type="hidden" name="status" value="declined" />
-                  <Button type="submit" size="sm" variant="outline">Decline</Button>
+                  <SubmitButton type="submit" size="sm" variant="outline">Decline</SubmitButton>
                 </form>
               </CardContent>
             </Card>
@@ -235,7 +235,7 @@ export default async function FoldersPage() {
               <Label htmlFor="folder-name">Folder name</Label>
               <Input id="folder-name" name="name" placeholder="Client themes" required />
             </div>
-            <Button type="submit">Create folder</Button>
+            <SubmitButton type="submit">Create folder</SubmitButton>
           </form>
         </CardContent>
       </Card>

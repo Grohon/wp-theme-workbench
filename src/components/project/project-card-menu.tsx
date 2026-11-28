@@ -1,4 +1,5 @@
 "use client";
+import { SubmitButton } from "@/components/ui/submit-button";
 
 import { useState, useTransition } from "react";
 import { NativeSelect } from "@/components/ui/select-native";
@@ -115,7 +116,7 @@ export function ProjectCardMenu({
               <Button type="button" variant="ghost" onClick={() => setMode(null)}>
                 Cancel
               </Button>
-              <Button type="submit">Save</Button>
+              <SubmitButton type="submit">Save</SubmitButton>
             </DialogFooter>
           </form>
         </DialogContent>
@@ -151,7 +152,7 @@ export function ProjectCardMenu({
               <Button type="button" variant="ghost" onClick={() => setMode(null)}>
                 Cancel
               </Button>
-              <Button type="submit">Move</Button>
+              <SubmitButton type="submit">Move</SubmitButton>
             </DialogFooter>
           </form>
         </DialogContent>
@@ -174,9 +175,9 @@ export function ProjectCardMenu({
               <Button type="button" variant="ghost" onClick={() => setMode(null)}>
                 Cancel
               </Button>
-              <Button type="submit" variant="destructive">
+              <SubmitButton type="submit" variant="destructive">
                 Delete
-              </Button>
+              </SubmitButton>
             </DialogFooter>
           </form>
         </DialogContent>

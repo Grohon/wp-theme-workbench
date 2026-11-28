@@ -1,9 +1,9 @@
+import { SubmitButton } from "@/components/ui/submit-button";
 import type { Metadata } from "next";
 import { NativeSelect } from "@/components/ui/select-native";
 import Link from "next/link";
 import { createProject } from "@/lib/actions/projects";
 import { getProjectsData } from "@/lib/data/projects";
-import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -67,7 +67,7 @@ export default async function ProjectsPage() {
               </NativeSelect>
             </div>
             <div className="flex items-end">
-              <Button type="submit">Create</Button>
+              <SubmitButton type="submit">Create</SubmitButton>
             </div>
           </form>
         </CardContent>

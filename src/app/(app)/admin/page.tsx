@@ -1,3 +1,4 @@
+import { SubmitButton } from "@/components/ui/submit-button";
 import type { Metadata } from "next";
 import {
   addCanonicalAlias,
@@ -10,7 +11,6 @@ import {
   updateRetentionSettings,
 } from "@/lib/actions/admin";
 import { getAdminData } from "@/lib/data/admin";
-import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/select-native";
 import { Badge } from "@/components/ui/badge";
@@ -52,9 +52,9 @@ export default async function AdminPage() {
                 <form action={setAdminStatus}>
                   <input type="hidden" name="userId" value={user.id} />
                   <input type="hidden" name="isAdmin" value={user.is_admin ? "false" : "true"} />
-                  <Button type="submit" size="xs" variant="outline">
+                  <SubmitButton type="submit" size="xs" variant="outline">
                     {user.is_admin ? "Remove admin" : "Make admin"}
-                  </Button>
+                  </SubmitButton>
                 </form>
               </div>
             </div>
@@ -92,7 +92,7 @@ export default async function AdminPage() {
                       <form action={setCanonicalReviewStatus}>
                         <input type="hidden" name="hex" value={color.hex} />
                         <input type="hidden" name="status" value="approved" />
-                        <Button type="submit" size="xs">Approve</Button>
+                        <SubmitButton type="submit" size="xs">Approve</SubmitButton>
                       </form>
                     ) : null}
                   </div>
@@ -106,7 +106,7 @@ export default async function AdminPage() {
                       </label>
                       <Input id={`rename-${color.hex}`} name="name" defaultValue={color.name} className="h-8 w-44" />
                     </div>
-                    <Button type="submit" size="xs" variant="outline">Save name</Button>
+                    <SubmitButton type="submit" size="xs" variant="outline">Save name</SubmitButton>
                   </form>
                   <form action={addCanonicalAlias} className="flex flex-wrap items-end gap-2">
                     <input type="hidden" name="hex" value={color.hex} />
@@ -116,7 +116,7 @@ export default async function AdminPage() {
                       </label>
                       <Input id={`alias-${color.hex}`} name="alias" placeholder="Alternate name" className="h-8 w-40" required />
                     </div>
-                    <Button type="submit" size="xs" variant="outline">Add</Button>
+                    <SubmitButton type="submit" size="xs" variant="outline">Add</SubmitButton>
                   </form>
                 </div>
                 {aliases.length > 0 ? (
@@ -127,7 +127,7 @@ export default async function AdminPage() {
                         <form action={removeCanonicalAlias}>
                           <input type="hidden" name="hex" value={color.hex} />
                           <input type="hidden" name="aliasId" value={alias.id} />
-                          <Button type="submit" size="xs" variant="ghost">Remove</Button>
+                          <SubmitButton type="submit" size="xs" variant="ghost">Remove</SubmitButton>
                         </form>
                       </div>
                     ))}
@@ -188,9 +188,9 @@ export default async function AdminPage() {
                       <form key={action.status} action={reviewNamingSuggestion}>
                         <input type="hidden" name="suggestionId" value={item.id} />
                         <input type="hidden" name="status" value={action.status} />
-                        <Button type="submit" size="xs" variant={action.status === "approved" ? "default" : "outline"}>
+                        <SubmitButton type="submit" size="xs" variant={action.status === "approved" ? "default" : "outline"}>
                           {action.label}
-                        </Button>
+                        </SubmitButton>
                       </form>
                     ))}
                   </div>
@@ -231,7 +231,7 @@ export default async function AdminPage() {
                 defaultValue={data.settings?.reference_dataset_version ?? "color-name-list@14.86.0"} />
             </div>
             <div className="sm:col-span-2">
-              <Button type="submit" size="sm">Save settings</Button>
+              <SubmitButton type="submit" size="sm">Save settings</SubmitButton>
             </div>
           </form>
           <div className="mt-3 text-xs text-muted-foreground">
@@ -278,7 +278,7 @@ export default async function AdminPage() {
               </NativeSelect>
             </div>
             <div className="flex items-end">
-              <Button type="submit" size="sm">Save retention policy</Button>
+              <SubmitButton type="submit" size="sm">Save retention policy</SubmitButton>
             </div>
           </form>
         </CardContent>
