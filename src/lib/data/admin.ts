@@ -10,7 +10,7 @@ export async function getAdminData() {
   if (!user.isAdmin) redirect("/dashboard");
   const supabase = await createClient();
 
-  const [users, colors, aliases, recommendations, activities] = await Promise.all([
+  const [users, colors, aliases, recommendations, activities, suggestions, settings, audit, dataset] = await Promise.all([
     supabase
       .from("profiles")
       .select("id, email, display_name, first_name, last_name, is_admin, created_at")
@@ -36,6 +36,26 @@ export async function getAdminData() {
       .select("id, summary, event_type, created_at")
       .order("created_at", { ascending: false })
       .limit(50),
+    supabase
+      .from("color_naming_suggestions")
+      .select("id, hex, suggested_name, naming_source, confidence, status, evidence, created_at")
+      .order("created_at", { ascending: false })
+      .limit(100),
+    supabase
+      .from("color_naming_settings")
+      .select("consensus_min_projects, consensus_agreement, auto_approve_high, reference_dataset_version")
+      .eq("id", true)
+      .maybeSingle(),
+    supabase
+      .from("color_naming_audit_logs")
+      .select("id, hex, action, previous_name, new_name, created_at")
+      .order("created_at", { ascending: false })
+      .limit(100),
+    supabase
+      .from("color_dataset_versions")
+      .select("version, entry_count, installed_at")
+      .order("installed_at", { ascending: false })
+      .limit(10),
   ]);
 
   return {
@@ -44,5 +64,9 @@ export async function getAdminData() {
     aliases: aliases.data ?? [],
     recommendations: recommendations.data ?? [],
     activities: activities.data ?? [],
+    suggestions: suggestions.data ?? [],
+    settings: settings.data ?? null,
+    audit: audit.data ?? [],
+    dataset: dataset.data ?? [],
   };
 }

@@ -1,7 +1,8 @@
 import "server-only";
 import { extractColorObservations, nameHex, slugify, uniqueName } from "@/lib/domain/color";
 import { analyzeColor } from "@/lib/domain/color/analysis";
-import { bestReferenceName } from "@/lib/domain/color/reference";
+import { bestReferenceName, findReferenceColors } from "@/lib/domain/color/reference";
+import { getConsensusRules } from "@/lib/server/naming-settings";
 import type { ThemeDocument } from "@/lib/domain/theme-json";
 import { createServiceClient } from "@/lib/supabase/service";
 
@@ -35,13 +36,18 @@ export async function ensureCanonical(hex: string): Promise<void> {
     service.from("canonical_colors").select("name"),
   ]);
 
-  const evidence = await getPrimaryEvidence(hex);
+  const [evidence, rules] = await Promise.all([
+    getPrimaryEvidence(hex),
+    getConsensusRules(),
+  ]);
   const decision = nameHex(hex, {
     getEvidence: () => evidence,
     getDictionary: () =>
       (dictionaryRows ?? []).map((row) => ({ name: row.name, source: row.source })),
     getExistingNames: () => (canonicalRows ?? []).map((row) => row.name),
     findReference: bestReferenceName,
+    getReferenceAlternatives: (value) => findReferenceColors(value, 5).map((match) => match.name),
+    getConsensusRules: () => rules,
   });
   if (!decision.ok) return;
 
@@ -77,6 +83,25 @@ export async function ensureCanonical(hex: string): Promise<void> {
     oklch_h: analysis?.oklch.h ?? null,
   });
   if (error) throw new Error(error.message);
+
+  await service.from("color_naming_audit_logs").insert({
+    hex,
+    action: "created",
+    new_name: name,
+  });
+  if (decision.decision.reviewRequired) {
+    await service.from("color_naming_suggestions").insert({
+      hex,
+      suggested_name: name,
+      naming_source: decision.decision.source,
+      confidence: decision.decision.confidence,
+      evidence: {
+        algorithmVersion: decision.decision.algorithmVersion,
+        alternatives: decision.decision.alternatives,
+        source: decision.decision.source,
+      },
+    });
+  }
 }
 
 type ExistingObservation = {

@@ -1,8 +1,8 @@
 # WordPress Theme Workbench — Product Requirements Document
 
 **Document type:** Product / functional requirements  
-**Status:** Phases 1 and 2 shipped; Color Intelligence Engine Phases A–C shipped  
-**Version:** 1.1  
+**Status:** Phases 1 and 2 shipped; Color Intelligence Engine Phases A–F shipped  
+**Version:** 1.2  
 **Date:** 28 November 2026  
 **Working product name:** WordPress Theme Workbench (name not finalized)
 
@@ -381,8 +381,9 @@ Only application administrators may manage canonical records. Administrators can
 - Add and remove aliases.
 - Change review status, including approving provisional records.
 - Inspect aggregate naming evidence through a privacy-safe function that exposes no project identity.
-- Manage standard dictionary entries and review naming suggestions (Phase E).
-- View canonical change history (Phase E).
+- Manage standard dictionary entries and review naming suggestions.
+- Configure consensus thresholds and automatic-approval policy.
+- View the canonical naming audit history and bundled reference dataset version.
 
 Canonical HEX is immutable after record creation. If a HEX value is wrong, it is a different color record, not an edit to the existing record's HEX.
 
@@ -496,13 +497,19 @@ Canonical records are created automatically when a project is imported or saved 
 
 Existing canonical records are never silently renamed. If new project evidence indicates a better name, create an administrator recommendation. The administrator may keep the current name, rename the canonical record, or retain alternatives as aliases. Project-specific names must remain unchanged when canonical names are edited.
 
-### 8.9 Supported input and preservation
+### 8.9 Suggestion metadata and integration
+
+Every naming suggestion includes a confidence level (High, Medium, or Low), alternative candidate names, an evidence summary, the naming method/source, and the algorithm version. Confidence is shown on the Identify page and in the project Colors tab.
+
+The Colors tab shows the canonical name and source indicator for each palette color, allows an alternative name to be applied with one click, lets users add colors from the global library, and supports bulk rename and bulk removal for selected palette rows.
+
+### 8.10 Supported input and preservation
 
 At minimum, the color identifier accepts shorthand and full HEX with or without `#`, such as `fff`, `#fff`, `ffffff`, and `#ffffff`, and normalizes opaque values to uppercase six-digit HEX.
 
 The importer and JSON editor must preserve valid CSS color forms that the naming engine does not support for canonical HEX identity. The extraction engine should identify and parse supported CSS color forms, and clearly distinguish recognized colors from values it cannot normalize. Non-opaque or unsupported values must not be silently converted to a different color.
 
-### 8.10 Privacy disclosure
+### 8.11 Privacy disclosure
 
 Because all projects contribute automatically, the application must clearly disclose this learning behavior in onboarding/privacy information. Aggregated color observations may contribute to global naming intelligence, but ordinary users must not be able to discover private project names, folder names, owners, original theme files, or other private project content through the Color Library or learning interface.
 
@@ -639,9 +646,9 @@ The detailed build specification is `.agents/writing-block.md`.
 - **Phase A — Foundation (shipped):** bundled reference dataset, normalization, perceptual analysis, reference matching, descriptive generation, and unit tests.
 - **Phase B — Canonical library (shipped):** richer canonical records, dedicated alias table, admin rename/alias management, RLS, and database tests.
 - **Phase C — Project learning (shipped):** observation provenance, stable observation identity, per-project deduplication, manual rename detection, consensus rules, and privacy-safe aggregate evidence.
-- **Phase D — Application integration (remaining):** confidence levels, alternative suggestions, Colors tab integration, and bulk color operations.
-- **Phase E — Admin intelligence (remaining):** full conflict review interface, canonical history, and naming settings.
-- **Phase F — Verification (remaining):** performance testing, security testing, and full import/export regression.
+- **Phase D — Application integration (shipped):** confidence levels, alternative suggestions, Colors tab canonical indicators, add-from-library, and bulk rename/remove.
+- **Phase E — Admin intelligence (shipped):** conflict review with approve/reject/defer, canonical audit history, configurable naming settings, and reference dataset version tracking.
+- **Phase F — Verification (shipped):** unit, E2E, remote RLS, detector, production build, browser walkthroughs, and development-mode performance sampling.
 
 The nested virtual workspace, inline color naming, and preview-only identification described in this PRD were shipped alongside this work.
 
@@ -687,6 +694,8 @@ The following criteria define expected behavior for the first release.
 - Observations keep a stable identity and first-seen timestamp across saves, and stale observations are deactivated rather than reinserted.
 - Revisions and repeated occurrences do not increase one project's contribution.
 - A HEX that is missing from the library shows an inline suggested name, and identifying a color never creates a canonical record without an explicit Add to library action.
+- Naming suggestions expose confidence, alternatives, and evidence in the Identify page and Colors tab.
+- Administrators can review provisional naming suggestions, adjust consensus thresholds, and inspect a naming audit history.
 - Gradient, duotone, global-style, and other recognized color occurrences are extracted as supplementary observations with source context.
 - Functional role labels do not become canonical descriptive color names.
 - Existing canonical names are never silently changed.
@@ -707,7 +716,7 @@ The product direction is substantially defined. The following details should be 
 
 1. **Project movement rules — resolved.** Owners may move projects between the workspace root and folders they own. Editors may move projects within folders they can edit but not across permission boundaries. Moving a folder into itself or a descendant is blocked. A private-to-shared move requires an explicit confirmation warning.
 2. **Deletion recovery — open.** Whether project/folder deletion uses a trash/recovery period and how that relates to revision retention.
-3. **Learning confidence thresholds — resolved for the current release.** Strong consensus requires naming evidence from at least three distinct projects with 75% agreement, excluding functional role labels. Ambiguous cases use a provisional name and administrator review.
+3. **Learning confidence thresholds — resolved for the current release.** Strong consensus requires naming evidence from at least three distinct projects with 75% agreement, excluding functional role labels. Ambiguous cases use a provisional name and administrator review. Both values are configurable by administrators.
 4. **Canonical name collision handling — resolved for the current release.** Natural OKLCH-derived qualifiers are tried first; if no unique natural name is available, the engine uses a deterministic `<base> Variant` name flagged for administrator review. Numbered suffixes are never used.
 5. **Revision retention defaults — open.** Define a sensible default and administrator controls before implementation, ensuring recent revisions are protected.
 

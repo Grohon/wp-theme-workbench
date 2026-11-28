@@ -239,10 +239,15 @@ test("project editor: settings, colors, JSON, autosave, revisions", async ({ pag
   await expect(page.locator("#contentSize")).toHaveValue("640px");
 
   await page.getByRole("button", { name: "Colors" }).click();
+  await page.getByText("Add from Color Library").waitFor();
   await page.fill("#new-color-name", "E2E Blue");
   await page.fill("#new-color-hex", "#123ABC");
   await page.getByRole("button", { name: "Add", exact: true }).click();
   await expect(page.getByRole("textbox", { name: "Color 1 name" })).toHaveValue("E2E Blue");
+  await page.getByRole("checkbox", { name: "Select color 1" }).check();
+  await page.fill("#bulk-name", "Bulk Blue");
+  await page.getByRole("button", { name: "Rename selected" }).click();
+  await expect(page.getByRole("textbox", { name: "Color 1 name" })).toHaveValue("Bulk Blue");
 
   await page.getByRole("button", { name: "JSON", exact: true }).click();
   await page.getByRole("button", { name: "Format" }).click();
@@ -289,6 +294,13 @@ test("analysis, import, color tools, and diagnostics", async ({ page }) => {
   await page.waitForURL(/\/library\/%23/);
   await page.getByRole("link", { name: "Explore similar colors" }).click();
   await page.getByRole("heading", { name: "Similar colors" }).waitFor();
+
+  const unknownHex = `#A${suffix.slice(0, 5)}`;
+  await page.goto(`/library/identify?hex=${encodeURIComponent(unknownHex)}`);
+  await page.getByRole("button", { name: "Identify" }).click();
+  await page.getByText("Not in your library yet").waitFor();
+  await expect(page.getByRole("button", { name: "Add to library" })).toBeVisible();
+  await expect(page.getByText("View color record")).toHaveCount(0);
 
   await page.goto("/library/identify");
   await page.fill("#hex", "#ABCDEF");

@@ -23,7 +23,11 @@ export type NamingDependencies = {
   getDictionary?: (hex: string) => Array<{ name: string; source: string }>;
   getExistingNames?: () => string[];
   findReference?: (hex: string) => { name: string; slug: string; hex: string } | null;
+  getReferenceAlternatives?: (hex: string) => string[];
+  getConsensusRules?: () => { minProjects: number; agreement: number };
 };
+
+export type NamingConfidence = "High" | "Medium" | "Low";
 
 export type NamingDecision = {
   hex: string;
@@ -32,6 +36,9 @@ export type NamingDecision = {
   namingType: NamingType;
   algorithmVersion: string;
   reviewRequired: boolean;
+  confidence: NamingConfidence;
+  alternatives: string[];
+  evidence: string;
   source: "canonical" | "learned" | "dictionary" | "reference" | "generated";
 };
 
@@ -95,7 +102,10 @@ export function slugify(name: string): string {
 }
 
 /** One project contributes at most one primary vote per HEX. */
-export function consensusName(evidence: PrimaryEvidence[]): string | null {
+export function consensusName(
+  evidence: PrimaryEvidence[],
+  rules: { minProjects: number; agreement: number } = { minProjects: 3, agreement: 0.75 },
+): string | null {
   const valid = new Map<string, Map<string, number>>();
 
   for (const item of evidence) {
@@ -115,10 +125,10 @@ export function consensusName(evidence: PrimaryEvidence[]): string | null {
     }
   }
 
-  if (projectCount < 3) return null;
+  if (projectCount < rules.minProjects) return null;
   const sorted = [...counts.entries()].sort((a, b) => b[1] - a[1]);
   const [topName, topCount] = sorted[0];
-  if (topCount / projectCount < 0.75) return null;
+  if (topCount / projectCount < rules.agreement) return null;
 
   for (const item of evidence) {
     if (item.name.trim().toLowerCase() === topName) return item.name.trim();
@@ -196,13 +206,16 @@ export function nameHex(input: string, deps: NamingDependencies = {}): NamingRes
         namingType: canonical.namingType,
         algorithmVersion: NAMING_ALGORITHM_VERSION,
         reviewRequired: false,
+        confidence: "High",
+        alternatives: [],
+        evidence: "Exact canonical HEX match",
         source: "canonical",
       },
     };
   }
 
   const evidence = deps.getEvidence?.(hex) ?? [];
-  const learned = consensusName(evidence);
+  const learned = consensusName(evidence, deps.getConsensusRules?.());
   if (learned) {
     return {
       ok: true,
@@ -213,6 +226,9 @@ export function nameHex(input: string, deps: NamingDependencies = {}): NamingRes
         namingType: "descriptive",
         algorithmVersion: NAMING_ALGORITHM_VERSION,
         reviewRequired: false,
+        confidence: "High",
+        alternatives: [],
+        evidence: `Consensus from ${new Set(evidence.map((item) => item.projectId)).size} projects`,
         source: "learned",
       },
     };
@@ -230,6 +246,9 @@ export function nameHex(input: string, deps: NamingDependencies = {}): NamingRes
         namingType: "standard",
         algorithmVersion: NAMING_ALGORITHM_VERSION,
         reviewRequired: false,
+        confidence: "High",
+        alternatives: dictionary.slice(1, 4).map((entry) => entry.name),
+        evidence: "Exact standard color dictionary match",
         source: "dictionary",
       },
     };
@@ -246,6 +265,11 @@ export function nameHex(input: string, deps: NamingDependencies = {}): NamingRes
         namingType: "standard",
         algorithmVersion: NAMING_ALGORITHM_VERSION,
         reviewRequired: false,
+        confidence: "Medium",
+        alternatives: (deps.getReferenceAlternatives?.(hex) ?? [])
+          .filter((name) => name.toLowerCase() !== reference.name.toLowerCase())
+          .slice(0, 3),
+        evidence: "Perceptual match to bundled reference vocabulary",
         source: "reference",
       },
     };
@@ -265,6 +289,9 @@ export function nameHex(input: string, deps: NamingDependencies = {}): NamingRes
       namingType: "descriptive",
       algorithmVersion: NAMING_ALGORITHM_VERSION,
       reviewRequired: generated.endsWith(" Variant"),
+      confidence: generated.endsWith(" Variant") ? "Low" : "Medium",
+      alternatives: (deps.getReferenceAlternatives?.(hex) ?? []).slice(0, 3),
+      evidence: "OKLCH-derived descriptive fallback",
       source: "generated",
     },
   };

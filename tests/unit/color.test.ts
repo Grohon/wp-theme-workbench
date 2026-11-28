@@ -92,6 +92,15 @@ describe("naming", () => {
     ])).toBeNull();
   });
 
+  it("honors configurable consensus thresholds", () => {
+    const evidence = [
+      { projectId: "a", name: "Slate Blue" },
+      { projectId: "b", name: "Slate Blue" },
+    ];
+    expect(consensusName(evidence)).toBeNull();
+    expect(consensusName(evidence, { minProjects: 2, agreement: 1 })).toBe("Slate Blue");
+  });
+
   it("rejects conflicting project names", () => {
     expect(consensusName([
       { projectId: "a", name: "Slate Blue" },

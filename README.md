@@ -66,7 +66,9 @@ Domain modules never import Next.js, React, or Supabase. Keep it that way.
 
 ## Color intelligence engine
 
-Phase A of `.agents/writing-block.md` is in place. The app bundles the `color-name-list` vocabulary locally (full dataset plus the curated `bestof` subset), uses Culori for perceptual analysis, and preprocesses an indexed reference table at module initialization. Naming resolves in this order: exact canonical HEX, project consensus, exact dictionary name, perceptually matched reference name, then deterministic descriptive fallback. The algorithm version is `1.1.0`. Reference matching is server-side only, so the dataset is not shipped in client bundles.
+All phases of `.agents/writing-block.md` are implemented. The app bundles the `color-name-list` vocabulary locally (full dataset plus the curated `bestof` subset), uses Culori for perceptual analysis, and preprocesses an indexed reference table at module initialization. Naming resolves in this order: exact canonical HEX, project consensus, exact dictionary name, perceptually matched reference name, then deterministic descriptive fallback. The algorithm version is `1.1.0`. Reference matching is server-side only, so the dataset is not shipped in client bundles.
+
+Naming suggestions include a confidence level, alternatives, and an evidence summary. These appear on the Identify page and in the project Colors tab, which also supports add-from-library and bulk rename/remove. The Admin Center includes naming conflict review, configurable consensus thresholds, reference dataset version tracking, and an audit history for canonical changes.
 
 ## Security notes
 
@@ -87,6 +89,6 @@ Phase 2 features are implemented: WCAG contrast checker, theme-to-theme comparis
 
 Account settings include last sign-in, active sessions, sign out other sessions, and confirmed account deletion. The JSON tab uses CodeMirror with syntax highlighting, folding, validation, and in-editor search.
 
-The Playwright suite covers desktop and mobile layout/overflow across every route, mobile navigation, auth, folder/project lifecycle, project editor with autosave and revisions, analyzer/import, color tools, diagnostics, typography, settings, account, notifications, and access control.
+The Playwright suite covers desktop and mobile layout/overflow across every route, mobile navigation, auth, folder/project lifecycle, project editor with autosave, revisions, color suggestions, and bulk palette operations, analyzer/import, color tools including preview-only identification, diagnostics, typography, settings, account, notifications, and access control.
 
-The only remaining items are product-policy decisions in PRD §15 (movement rules, deletion recovery, confidence thresholds, name-collision fallback, and revision retention). See `.agents/implementation-plan.md`.
+All Color Intelligence Engine phases A–F are complete. The remaining product-policy decisions in PRD §15 are deletion recovery and revision retention defaults. See `.agents/implementation-plan.md`.

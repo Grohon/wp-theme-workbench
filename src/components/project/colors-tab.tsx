@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   getPath,
   setPath,
@@ -15,10 +15,21 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
+import { NativeSelect } from "@/components/ui/select-native";
 
 type UpdateFn = (mutate: (document: ThemeDocument) => ThemeDocument) => void;
 
 type PaletteEntry = Record<string, JsonValue> & { color: string };
+
+type Suggestion = {
+  name: string;
+  confidence: string;
+  alternatives: string[];
+  evidence: string;
+  source: string;
+};
+
+type LibraryColor = { hex: string; name: string };
 
 function paletteEntries(document: ThemeDocument): PaletteEntry[] {
   const value = getPath(document, ["settings", "color", "palette"]);
@@ -32,24 +43,81 @@ function paletteEntries(document: ThemeDocument): PaletteEntry[] {
   );
 }
 
-export function ColorsTab({
-  document,
-  update,
-}: {
-  document: ThemeDocument;
-  update: UpdateFn;
-}) {
+function slugify(value: string): string {
+  return value
+    .toLowerCase()
+    .normalize("NFKD")
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+}
+
+export function ColorsTab({ document, update }: { document: ThemeDocument; update: UpdateFn }) {
   const [name, setName] = useState("");
   const [slug, setSlug] = useState("");
   const [hex, setHex] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [library, setLibrary] = useState<LibraryColor[]>([]);
+  const [suggestions, setSuggestions] = useState<Record<string, Suggestion>>({});
+  const [selected, setSelected] = useState<number[]>([]);
+  const [bulkName, setBulkName] = useState("");
+  const [libraryHex, setLibraryHex] = useState("");
 
-  const entries = paletteEntries(document);
+  const entries = useMemo(() => paletteEntries(document), [document]);
   const hexCounts = new Map<string, number>();
   for (const entry of entries) {
     const normalized = normalizeHex(entry.color);
     if (normalized.ok) hexCounts.set(normalized.hex, (hexCounts.get(normalized.hex) ?? 0) + 1);
   }
+
+  const uniqueHexes = useMemo(() => {
+    const values = new Set<string>();
+    for (const entry of entries) {
+      const normalized = normalizeHex(entry.color);
+      if (normalized.ok) values.add(normalized.hex);
+    }
+    return [...values].slice(0, 24);
+  }, [entries]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    void fetch("/api/library/colors", { signal: controller.signal })
+      .then((response) => response.json())
+      .then((payload: { colors?: LibraryColor[] }) => {
+        if (!controller.signal.aborted) setLibrary(payload.colors ?? []);
+      })
+      .catch(() => undefined);
+    return () => controller.abort();
+  }, []);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    void (async () => {
+      try {
+        const pairs = await Promise.all(
+          uniqueHexes.map(async (value) => {
+            const response = await fetch(
+              `/api/colors/suggest?hex=${encodeURIComponent(value)}`,
+              { signal: controller.signal },
+            );
+            if (!response.ok) return null;
+            const payload = (await response.json()) as { decision?: Suggestion };
+            return payload.decision ? ([value, payload.decision] as const) : null;
+          }),
+        );
+        if (!controller.signal.aborted) {
+          setSuggestions(Object.fromEntries(pairs.filter((pair): pair is readonly [string, Suggestion] => Boolean(pair))));
+        }
+      } catch {
+        // Aborted requests are expected when the palette changes or the tab unmounts.
+      }
+    })();
+    return () => controller.abort();
+  }, [uniqueHexes]);
+
+  const canonicalByHex = useMemo(
+    () => new Map(library.map((color) => [color.hex, color.name])),
+    [library],
+  );
 
   function writePalette(next: PaletteEntry[]) {
     update((current) => setPath(current, ["settings", "color", "palette"], next));
@@ -62,6 +130,47 @@ export function ColorsTab({
     writePalette(next);
   }
 
+  function normalizedHexFor(entry: PaletteEntry): string | null {
+    const normalized = normalizeHex(entry.color);
+    return normalized.ok ? normalized.hex : null;
+  }
+
+  function toggleSelected(index: number) {
+    setSelected((current) =>
+      current.includes(index) ? current.filter((item) => item !== index) : [...current, index],
+    );
+  }
+
+  function renameSelected(useCanonical: boolean) {
+    if (selected.length === 0) return;
+    const next = paletteEntries(document).map((entry, index) => {
+      if (!selected.includes(index)) return entry;
+      const value = normalizedHexFor(entry);
+      const suggested = value ? suggestions[value]?.name ?? canonicalByHex.get(value) : undefined;
+      const name = useCanonical ? suggested : bulkName.trim();
+      return name ? { ...entry, name, slug: slugify(name) } : entry;
+    });
+    writePalette(next);
+    setSelected([]);
+    setBulkName("");
+  }
+
+  function removeSelected() {
+    if (selected.length === 0) return;
+    writePalette(paletteEntries(document).filter((_, index) => !selected.includes(index)));
+    setSelected([]);
+  }
+
+  function addFromLibrary() {
+    const color = library.find((item) => item.hex === libraryHex);
+    if (!color) return;
+    writePalette([
+      ...entries,
+      { name: color.name, slug: slugify(color.name), color: color.hex },
+    ]);
+    setLibraryHex("");
+  }
+
   async function copyPalette() {
     await navigator.clipboard.writeText(JSON.stringify(entries, null, 2));
   }
@@ -72,7 +181,7 @@ export function ColorsTab({
     const url = URL.createObjectURL(blob);
     const anchor = window.document.createElement("a");
     anchor.href = url;
-    anchor.download = `palette.${format === "json" ? "json" : format === "csv" ? "csv" : format === "css" ? "css" : format === "scss" ? "scss" : "js"}`;
+    anchor.download = `palette.${format === "tailwind" ? "js" : format}`;
     anchor.click();
     URL.revokeObjectURL(url);
   }
@@ -97,22 +206,67 @@ export function ColorsTab({
 
       {error ? <p className="text-sm text-destructive">{error}</p> : null}
 
+      {selected.length > 0 ? (
+        <div className="flex flex-wrap items-end gap-2 rounded-lg border border-primary/40 bg-accent/40 p-3">
+          <p className="text-sm font-medium">{selected.length} selected</p>
+          <div className="space-y-1">
+            <Label htmlFor="bulk-name">Bulk name</Label>
+            <Input id="bulk-name" value={bulkName} onChange={(event) => setBulkName(event.target.value)} className="h-8 w-40" />
+          </div>
+          <Button type="button" size="sm" onClick={() => renameSelected(false)} disabled={!bulkName.trim()}>
+            Rename selected
+          </Button>
+          <Button type="button" size="sm" variant="outline" onClick={() => renameSelected(true)}>
+            Apply suggested names
+          </Button>
+          <Button type="button" size="sm" variant="destructive" onClick={removeSelected}>
+            Remove selected
+          </Button>
+        </div>
+      ) : null}
+
       <CardLikeList>
         {entries.map((entry, index) => {
           const normalized = normalizeHex(entry.color);
+          const value = normalized.ok ? normalized.hex : null;
+          const suggestion = value ? suggestions[value] : undefined;
           const duplicate = normalized.ok && (hexCounts.get(normalized.hex) ?? 0) > 1;
           return (
-            <div key={index} className="grid gap-3 rounded-lg border p-3 sm:grid-cols-[40px_1fr_1fr_140px_auto] sm:items-center">
+            <div key={index} className="grid gap-3 rounded-lg border p-3 sm:grid-cols-[32px_40px_1fr_1fr_140px_auto] sm:items-center">
+              <input
+                type="checkbox"
+                aria-label={`Select color ${index + 1}`}
+                checked={selected.includes(index)}
+                onChange={() => toggleSelected(index)}
+              />
               <div
                 className="h-9 w-9 rounded-md border"
                 style={{ backgroundColor: normalized.ok ? normalized.hex : "transparent" }}
                 aria-hidden
               />
-              <Input
-                aria-label={`Color ${index + 1} name`}
-                value={typeof entry.name === "string" ? entry.name : ""}
-                onChange={(event) => patch(index, "name", event.target.value)}
-              />
+              <div className="min-w-0 space-y-1">
+                <Input
+                  aria-label={`Color ${index + 1} name`}
+                  value={typeof entry.name === "string" ? entry.name : ""}
+                  onChange={(event) => patch(index, "name", event.target.value)}
+                />
+                {suggestion ? (
+                  <div className="flex flex-wrap gap-1">
+                    <Badge variant="outline">{suggestion.source}</Badge>
+                    <Badge variant="secondary">{suggestion.confidence}</Badge>
+                    {suggestion.alternatives.slice(0, 2).map((alternative) => (
+                      <button
+                        key={alternative}
+                        type="button"
+                        className="text-xs text-primary underline"
+                        onClick={() => patch(index, "name", alternative)}
+                      >
+                        {alternative}
+                      </button>
+                    ))}
+                  </div>
+                ) : null}
+              </div>
               <Input
                 aria-label={`Color ${index + 1} slug`}
                 value={typeof entry.slug === "string" ? entry.slug : ""}
@@ -138,6 +292,22 @@ export function ColorsTab({
           );
         })}
       </CardLikeList>
+
+      <div className="space-y-3 rounded-lg border p-4">
+        <h2 className="font-medium">Add from Color Library</h2>
+        <div className="flex flex-wrap items-end gap-2">
+          <div className="min-w-48 flex-1 space-y-2">
+            <Label htmlFor="library-color">Canonical color</Label>
+            <NativeSelect id="library-color" value={libraryHex} onChange={(event) => setLibraryHex(event.target.value)}>
+              <option value="">Select a color</option>
+              {library.map((color) => (
+                <option key={color.hex} value={color.hex}>{color.name} · {color.hex}</option>
+              ))}
+            </NativeSelect>
+          </div>
+          <Button type="button" onClick={addFromLibrary} disabled={!libraryHex}>Add to palette</Button>
+        </div>
+      </div>
 
       <div className="space-y-3 rounded-lg border p-4">
         <h2 className="font-medium">Add custom project color</h2>
@@ -172,7 +342,7 @@ export function ColorsTab({
                   ...entries,
                   {
                     name: name.trim(),
-                    slug: slug.trim() || name.trim().toLowerCase().replace(/[^a-z0-9]+/g, "-"),
+                    slug: slug.trim() || slugify(name.trim()),
                     color: normalized.hex,
                   },
                 ]);
@@ -202,9 +372,7 @@ export function ColorsTab({
             <Input
               id={`block-${entry.label}`}
               value={entry.value}
-              onChange={(event) =>
-                update((current) => setPath(current, entry.path, event.target.value))
-              }
+              onChange={(event) => update((current) => setPath(current, entry.path, event.target.value))}
             />
           </div>
         ))}
@@ -212,7 +380,6 @@ export function ColorsTab({
           <p className="text-sm text-muted-foreground">No block-specific colors detected.</p>
         ) : null}
       </div>
-
     </div>
   );
 }

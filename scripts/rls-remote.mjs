@@ -207,6 +207,18 @@ try {
       "ordinary user cannot read admin color evidence",
       (await count("select count(*)::int n from public.admin_color_evidence('#123456')")) === 0,
     );
+    check(
+      "ordinary user cannot read naming suggestions",
+      (await count("select count(*)::int n from public.color_naming_suggestions")) === 0,
+    );
+    check(
+      "ordinary user cannot read naming audit logs",
+      (await count("select count(*)::int n from public.color_naming_audit_logs")) === 0,
+    );
+    check(
+      "ordinary user cannot change naming settings",
+      (await client.query("update public.color_naming_settings set consensus_min_projects = 5 where id = true")).rowCount === 0,
+    );
     step("owner: folder read done");
     await expectSuccess("owner can invite a folder member", () =>
       client.query(
@@ -336,6 +348,14 @@ try {
       (await client.query(
         "insert into public.color_aliases (hex, alias, alias_normalized) values ('#123456', 'Admin Alias', 'admin alias')",
       )).rowCount === 1,
+    );
+    check(
+      "admin reads naming settings",
+      (await count("select count(*)::int n from public.color_naming_settings where id = true")) === 1,
+    );
+    check(
+      "admin reads reference dataset versions",
+      (await count("select count(*)::int n from public.color_dataset_versions")) > 0,
     );
   });
 

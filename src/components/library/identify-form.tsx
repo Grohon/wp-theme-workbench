@@ -3,6 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -14,6 +15,9 @@ type Decision = {
   naming_type: string;
   source: string;
   review_status?: string;
+  confidence?: string;
+  alternatives?: string[];
+  evidence?: string;
 };
 
 type Identification = {
@@ -109,6 +113,22 @@ export function IdentifyForm({ initialHex = "" }: { initialHex?: string }) {
             <p className="text-sm">Slug: <span className="font-mono">{result.decision.slug}</span></p>
             <p className="text-sm">Naming type: {result.decision.naming_type}</p>
             <p className="text-sm">Source: {result.decision.source}</p>
+            {result.decision.confidence ? (
+              <p className="text-sm">Confidence: {result.decision.confidence}</p>
+            ) : null}
+            {result.decision.evidence ? (
+              <p className="text-xs text-muted-foreground">{result.decision.evidence}</p>
+            ) : null}
+            {result.decision.alternatives && result.decision.alternatives.length > 0 ? (
+              <div className="space-y-1">
+                <p className="text-xs font-medium text-muted-foreground">Alternatives</p>
+                <div className="flex flex-wrap gap-1">
+                  {result.decision.alternatives.map((alternative) => (
+                    <Badge key={alternative} variant="secondary">{alternative}</Badge>
+                  ))}
+                </div>
+              </div>
+            ) : null}
             {result.persisted ? (
               <>
                 <p className="text-sm text-muted-foreground">Already in your library.</p>

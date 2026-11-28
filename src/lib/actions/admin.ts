@@ -45,6 +45,12 @@ export async function setCanonicalReviewStatus(formData: FormData): Promise<void
     .update({ review_status: status, approved_by: status === "approved" ? user.id : null })
     .eq("hex", hex);
   if (error) throw new Error(error.message);
+  await service.from("color_naming_audit_logs").insert({
+    hex,
+    action: "review_status",
+    new_name: status,
+    actor_id: user.id,
+  });
   revalidatePath("/admin");
 }
 
@@ -81,6 +87,13 @@ export async function renameCanonicalColor(formData: FormData): Promise<void> {
     .update({ name, slug, approved_by: user.id, updated_at: new Date().toISOString() })
     .eq("hex", hex);
   if (error) throw new Error(error.message);
+  await service.from("color_naming_audit_logs").insert({
+    hex,
+    action: "renamed",
+    previous_name: current.name,
+    new_name: name,
+    actor_id: user.id,
+  });
   revalidatePath("/admin");
   revalidatePath(`/library/${encodeURIComponent(hex)}`);
 }
@@ -102,11 +115,17 @@ export async function addCanonicalAlias(formData: FormData): Promise<void> {
     { onConflict: "hex,alias_normalized", ignoreDuplicates: true },
   );
   if (error) throw new Error(error.message);
+  await service.from("color_naming_audit_logs").insert({
+    hex,
+    action: "alias_added",
+    new_name: alias,
+    actor_id: user.id,
+  });
   revalidatePath("/admin");
 }
 
 export async function removeCanonicalAlias(formData: FormData): Promise<void> {
-  await requireAdmin();
+  const user = await requireAdmin();
   const hex = field(formData, "hex");
   const aliasId = field(formData, "aliasId");
   if (!hex || !aliasId) throw new Error("Invalid alias.");
@@ -118,5 +137,108 @@ export async function removeCanonicalAlias(formData: FormData): Promise<void> {
     .eq("id", aliasId)
     .eq("hex", hex);
   if (error) throw new Error(error.message);
+  await service.from("color_naming_audit_logs").insert({
+    hex,
+    action: "alias_removed",
+    actor_id: user.id,
+  });
+  revalidatePath("/admin");
+}
+
+export async function reviewNamingSuggestion(formData: FormData): Promise<void> {
+  const user = await requireAdmin();
+  const suggestionId = field(formData, "suggestionId");
+  const status = field(formData, "status");
+  if (!suggestionId || !["approved", "rejected", "deferred"].includes(status)) {
+    throw new Error("Invalid suggestion review.");
+  }
+
+  const service = createServiceClient();
+  const { data: suggestion } = await service
+    .from("color_naming_suggestions")
+    .select("id, hex, suggested_name")
+    .eq("id", suggestionId)
+    .maybeSingle();
+  if (!suggestion) throw new Error("Suggestion not found.");
+
+  if (status === "approved") {
+    const { data: current } = await service
+      .from("canonical_colors")
+      .select("name")
+      .eq("hex", suggestion.hex)
+      .maybeSingle();
+    if (current && current.name !== suggestion.suggested_name) {
+      await service.from("color_aliases").upsert(
+        {
+          hex: suggestion.hex,
+          alias: current.name,
+          alias_normalized: current.name.trim().toLowerCase(),
+          created_by: user.id,
+        },
+        { onConflict: "hex,alias_normalized", ignoreDuplicates: true },
+      );
+      await service
+        .from("canonical_colors")
+        .update({
+          name: suggestion.suggested_name,
+          slug: slugify(suggestion.suggested_name),
+          approved_by: user.id,
+          review_status: "approved",
+        })
+        .eq("hex", suggestion.hex);
+      await service.from("color_naming_audit_logs").insert({
+        hex: suggestion.hex,
+        action: "suggestion_approved",
+        previous_name: current.name,
+        new_name: suggestion.suggested_name,
+        actor_id: user.id,
+      });
+    }
+  } else {
+    await service.from("color_naming_audit_logs").insert({
+      hex: suggestion.hex,
+      action: "suggestion_rejected",
+      new_name: suggestion.suggested_name,
+      actor_id: user.id,
+    });
+  }
+
+  const { error } = await service
+    .from("color_naming_suggestions")
+    .update({ status, reviewed_by: user.id, updated_at: new Date().toISOString() })
+    .eq("id", suggestionId);
+  if (error) throw new Error(error.message);
+  revalidatePath("/admin");
+}
+
+export async function updateNamingSettings(formData: FormData): Promise<void> {
+  const user = await requireAdmin();
+  const minProjects = Number(field(formData, "consensusMinProjects"));
+  const agreement = Number(field(formData, "consensusAgreement"));
+  const datasetVersion = field(formData, "referenceDatasetVersion");
+  if (!Number.isInteger(minProjects) || minProjects < 1 || minProjects > 100) {
+    throw new Error("Minimum projects must be between 1 and 100.");
+  }
+  if (!Number.isFinite(agreement) || agreement < 0 || agreement > 1) {
+    throw new Error("Agreement must be between 0 and 1.");
+  }
+
+  const service = createServiceClient();
+  const { error } = await service
+    .from("color_naming_settings")
+    .update({
+      consensus_min_projects: minProjects,
+      consensus_agreement: agreement,
+      auto_approve_high: field(formData, "autoApproveHigh") === "true",
+      reference_dataset_version: datasetVersion || "color-name-list@14.86.0",
+      updated_at: new Date().toISOString(),
+    })
+    .eq("id", true);
+  if (error) throw new Error(error.message);
+  await service.from("color_naming_audit_logs").insert({
+    action: "settings_updated",
+    new_name: `${minProjects} projects / ${agreement}`,
+    actor_id: user.id,
+  });
   revalidatePath("/admin");
 }

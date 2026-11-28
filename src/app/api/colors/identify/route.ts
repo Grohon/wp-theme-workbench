@@ -1,8 +1,9 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { nameHex, normalizeHex } from "@/lib/domain/color";
-import { bestReferenceName } from "@/lib/domain/color/reference";
+import { bestReferenceName, findReferenceColors } from "@/lib/domain/color/reference";
 import { ensureCanonical, getPrimaryEvidence } from "@/lib/server/learning";
+import { getConsensusRules } from "@/lib/server/naming-settings";
 import { createServiceClient } from "@/lib/supabase/service";
 import { createClient } from "@/lib/supabase/server";
 
@@ -34,14 +35,26 @@ export async function POST(request: Request) {
     .maybeSingle();
 
   if (canonical) {
-    return NextResponse.json({ decision: canonical, source: "canonical", persisted: true });
+    return NextResponse.json({
+      decision: {
+        ...canonical,
+        confidence: "High",
+        alternatives: [],
+        evidence: "Exact canonical HEX match",
+      },
+      source: "canonical",
+      persisted: true,
+    });
   }
 
   const [{ data: dictionaryRows }, { data: canonicalRows }] = await Promise.all([
     service.from("naming_dictionary").select("name, source").eq("hex", normalized.hex),
     service.from("canonical_colors").select("name"),
   ]);
-  const evidence = await getPrimaryEvidence(normalized.hex);
+  const [evidence, rules] = await Promise.all([
+    getPrimaryEvidence(normalized.hex),
+    getConsensusRules(),
+  ]);
 
   const result = nameHex(normalized.hex, {
     findCanonical: () => undefined,
@@ -50,6 +63,8 @@ export async function POST(request: Request) {
       (dictionaryRows ?? []).map((row) => ({ name: row.name, source: row.source })),
     getExistingNames: () => (canonicalRows ?? []).map((row) => row.name),
     findReference: bestReferenceName,
+    getReferenceAlternatives: (hex) => findReferenceColors(hex, 5).map((match) => match.name),
+    getConsensusRules: () => rules,
   });
 
   if (!result.ok) return NextResponse.json({ error: result.message }, { status: 422 });
@@ -63,6 +78,9 @@ export async function POST(request: Request) {
         naming_type: result.decision.namingType,
         source: result.decision.source,
         review_status: result.decision.reviewRequired ? "provisional" : "approved",
+        confidence: result.decision.confidence,
+        alternatives: result.decision.alternatives,
+        evidence: result.decision.evidence,
       },
       source: result.decision.source,
       persisted: false,
@@ -77,7 +95,14 @@ export async function POST(request: Request) {
     .maybeSingle();
 
   return NextResponse.json({
-    decision: saved ?? result.decision,
+    decision: saved
+      ? {
+          ...saved,
+          confidence: result.decision.confidence,
+          alternatives: result.decision.alternatives,
+          evidence: result.decision.evidence,
+        }
+      : result.decision,
     source: result.decision.source,
     persisted: true,
   });
