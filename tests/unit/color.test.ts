@@ -82,6 +82,13 @@ describe("naming", () => {
       { projectId: "c", name: "Accent" },
     ])).toBeNull();
     expect(isFunctionalName("MAIN TEXT")).toBe(true);
+    expect(isFunctionalName("Brand Color")).toBe(true);
+    expect(isFunctionalName("primary color")).toBe(true);
+    expect(consensusName([
+      { projectId: "a", name: "Brand Color" },
+      { projectId: "b", name: "Secondary Color" },
+      { projectId: "c", name: "Accent Color" },
+    ])).toBeNull();
   });
 
   it("generates natural names without numbered suffixes", () => {

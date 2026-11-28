@@ -74,8 +74,14 @@ const FUNCTIONAL_NAMES = new Set(
   ].map((name) => name.toLowerCase()),
 );
 
+/** Role labels such as "Primary" or "Brand Color" are not appearance-based names. */
 export function isFunctionalName(name: string): boolean {
-  return FUNCTIONAL_NAMES.has(name.trim().toLowerCase());
+  const normalized = name
+    .trim()
+    .toLowerCase()
+    .replace(/\s+/g, " ")
+    .replace(/\s+color$/, "");
+  return FUNCTIONAL_NAMES.has(normalized);
 }
 
 export function slugify(name: string): string {
