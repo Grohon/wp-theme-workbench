@@ -55,6 +55,7 @@ const appRoutes = [
   ["/import", "Import theme.json"],
   ["/analyze", "Analyze theme.json"],
   ["/notifications", "Notifications"],
+  ["/trash", "Trash"],
   ["/settings", "Appearance"],
   ["/account", "My Account"],
 ];

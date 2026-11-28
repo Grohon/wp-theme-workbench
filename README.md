@@ -83,12 +83,12 @@ The app uses a developer-workbench visual system: cool neutral surfaces, a singl
 
 ## Status
 
-Phase 1 feature set is implemented: authentication, protected shell, a virtual workspace tree with nested folders and root-level projects, role-based access with inherited folder permissions, project workspace with Settings/Colors/JSON tabs, autosave and revisions, analyzer and import flow, global Color Library with deterministic naming and learning, notifications, activity, settings, account, and Admin Center.
+Phase 1 feature set is implemented: authentication, protected shell, a virtual workspace tree with nested folders and root-level projects, role-based access with inherited folder permissions, project workspace with Settings/Colors/JSON tabs, autosave and revisions with configurable retention, a 30-day Trash with restore, analyzer and import flow, global Color Library with deterministic naming and learning, notifications, activity, settings, account, and Admin Center.
 
 Phase 2 features are implemented: WCAG contrast checker, theme-to-theme comparison at `/compare`, OKLab similarity explorer at `/similar`, validation diagnostics at `/validation`, typography specimen tools at `/typography`, block-specific color editing, palette exports (CSS, SCSS, Tailwind, CSV, JSON), property-level revision comparison, and a per-device session list in Account.
 
 Account settings include last sign-in, active sessions, sign out other sessions, and confirmed account deletion. The JSON tab uses CodeMirror with syntax highlighting, folding, validation, and in-editor search.
 
-The Playwright suite covers desktop and mobile layout/overflow across every route, mobile navigation, auth, folder/project lifecycle, project editor with autosave, revisions, color suggestions, and bulk palette operations, analyzer/import, color tools including preview-only identification, diagnostics, typography, settings, account, notifications, and access control.
+The Playwright suite covers desktop and mobile layout/overflow across every route, mobile navigation, auth, folder/project lifecycle, Trash, project editor with autosave, revisions, color suggestions, and bulk palette operations, analyzer/import, color tools including preview-only identification, diagnostics, typography, settings, account, notifications, and access control.
 
-All Color Intelligence Engine phases A–F are complete. The remaining product-policy decisions in PRD §15 are deletion recovery and revision retention defaults. See `.agents/implementation-plan.md`.
+All Color Intelligence Engine phases A–F are complete, and all product-policy decisions in PRD §15 are resolved. See `.agents/implementation-plan.md`.

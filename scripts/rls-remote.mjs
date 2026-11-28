@@ -192,6 +192,15 @@ try {
   );
 
   step("fixtures ready; owner assertions");
+  await client.query("update public.folders set deleted_at = now() where id = $1", [folderId]);
+  await asUser(OWNER, async () => {
+    check(
+      "soft-deleted folder is hidden from normal reads",
+      (await count("select count(*)::int n from public.folders where id = $1", [folderId])) === 0,
+    );
+  });
+  await client.query("update public.folders set deleted_at = null where id = $1", [folderId]);
+
   await asUser(OWNER, async () => {
     step("owner: switching role and setting claim done");
     check(
@@ -218,6 +227,10 @@ try {
     check(
       "ordinary user cannot change naming settings",
       (await client.query("update public.color_naming_settings set consensus_min_projects = 5 where id = true")).rowCount === 0,
+    );
+    check(
+      "ordinary user cannot change retention settings",
+      (await client.query("update public.retention_settings set trash_days = 7 where id = true")).rowCount === 0,
     );
     step("owner: folder read done");
     await expectSuccess("owner can invite a folder member", () =>
@@ -356,6 +369,14 @@ try {
     check(
       "admin reads reference dataset versions",
       (await count("select count(*)::int n from public.color_dataset_versions")) > 0,
+    );
+    check(
+      "admin reads retention settings",
+      (await count("select count(*)::int n from public.retention_settings where id = true")) === 1,
+    );
+    check(
+      "admin can update retention settings",
+      (await client.query("update public.retention_settings set trash_days = 31 where id = true")).rowCount === 1,
     );
   });
 

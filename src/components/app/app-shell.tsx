@@ -24,6 +24,7 @@ import {
   Shield,
   Sun,
   Moon,
+  Trash2,
   Type,
   UserRound,
   X,
@@ -75,6 +76,7 @@ const UTILITY_ITEMS: NavItem[] = [
   { href: "/typography", label: "Typography", icon: Type },
   { href: "/similar", label: "Similar colors", icon: Blend },
   { href: "/notifications", label: "Notifications", icon: Bell },
+  { href: "/trash", label: "Trash", icon: Trash2 },
   { href: "/settings", label: "Settings", icon: SettingsIcon },
   { href: "/account", label: "My Account", icon: UserRound },
 ];

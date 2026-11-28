@@ -19,7 +19,10 @@ function optionalId(formData: FormData, name: string): string | null {
 
 async function subtreeFolderIds(folderId: string): Promise<string[]> {
   const service = createServiceClient();
-  const { data, error } = await service.from("folders").select("id, parent_id");
+  const { data, error } = await service
+    .from("folders")
+    .select("id, parent_id")
+    .is("deleted_at", null);
   if (error) throw new Error(error.message);
 
   const children = new Map<string, string[]>();
@@ -81,6 +84,7 @@ export async function createFolder(formData: FormData): Promise<void> {
   revalidatePath("/folders");
   revalidatePath("/projects");
   revalidatePath("/dashboard");
+  revalidatePath("/trash");
 }
 
 export async function moveFolder(formData: FormData): Promise<void> {
@@ -113,6 +117,7 @@ export async function moveFolder(formData: FormData): Promise<void> {
   revalidatePath("/folders");
   revalidatePath("/projects");
   revalidatePath("/dashboard");
+  revalidatePath("/trash");
 }
 
 export async function renameFolder(formData: FormData): Promise<void> {
@@ -131,6 +136,7 @@ export async function renameFolder(formData: FormData): Promise<void> {
   revalidatePath("/folders");
   revalidatePath("/projects");
   revalidatePath("/dashboard");
+  revalidatePath("/trash");
 }
 
 export async function deleteFolder(formData: FormData): Promise<void> {
@@ -146,6 +152,7 @@ export async function deleteFolder(formData: FormData): Promise<void> {
     .in("folder_id", subtree);
   const projectIds = (projectRows ?? []).map((row) => row.id);
 
+  const deletedAt = new Date().toISOString();
   if (moveProjects) {
     const { error } = await service
       .from("projects")
@@ -155,11 +162,19 @@ export async function deleteFolder(formData: FormData): Promise<void> {
     if (error) throw new Error(error.message);
   } else {
     for (const id of projectIds) await removeProjectObservations(id);
-    const { error } = await service.from("projects").delete().in("folder_id", subtree);
+    const { error } = await service
+      .from("projects")
+      .update({ deleted_at: deletedAt, deleted_by: user.id, deleted_folder_id: folderId })
+      .in("id", projectIds)
+      .is("deleted_at", null);
     if (error) throw new Error(error.message);
   }
 
-  const { error } = await service.from("folders").delete().eq("id", folderId);
+  const { error } = await service
+    .from("folders")
+    .update({ deleted_at: deletedAt, deleted_by: user.id })
+    .in("id", subtree)
+    .is("deleted_at", null);
   if (error) throw new Error(error.message);
   await logActivity({
     actorId: user.id,
@@ -169,6 +184,7 @@ export async function deleteFolder(formData: FormData): Promise<void> {
   revalidatePath("/folders");
   revalidatePath("/projects");
   revalidatePath("/dashboard");
+  revalidatePath("/trash");
 }
 
 export async function inviteFolderMember(formData: FormData): Promise<void> {

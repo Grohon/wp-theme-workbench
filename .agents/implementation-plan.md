@@ -188,13 +188,13 @@ Phase 2 (comparison, WCAG, typography preview, advanced validation/diffs) stays 
 
 ---
 
-## 8. Proposed defaults for open PRD decisions (§15)
+## 8. Resolved defaults for PRD decisions (§15)
 
-1. **Movement:** Owners may move projects between My Projects and folders they own. Editors may edit/delete but not move across permission boundaries. Any private → shared move requires an explicit confirmation warning. *Needs product sign-off.*
-2. **Deletion:** soft delete with 30-day recovery; owner/editor can restore within window; scheduled purge after. Never hard-delete immediately.
-3. **Learning thresholds:** ≥3 distinct active project votes, ≥75% agreement, valid appearance-based name; otherwise provisional + admin review. Calibrate on fixtures before enabling auto-apply.
-4. **Name collisions:** natural OKLCH-derived qualifiers first; if still ambiguous, deterministic provisional name flagged for review — no digits, no random tokens.
-5. **Revision retention:** keep last 100 revisions per project and all revisions from last 90 days, whichever is greater; always protect initial and most recent 10. Admin-configurable.
+1. **Movement:** Owners may move projects between the workspace root and folders they own. Editors may edit/delete but not move across permission boundaries. Any private → shared move requires an explicit confirmation warning.
+2. **Deletion:** soft delete with 30-day recovery; owner/editor can restore within the window; administrator purge after. Never hard-delete immediately.
+3. **Learning thresholds:** ≥3 distinct active project votes, ≥75% agreement, valid appearance-based name; otherwise provisional + admin review. Both values are administrator-configurable.
+4. **Name collisions:** natural OKLCH-derived qualifiers first; if still ambiguous, deterministic `<base> Variant` name flagged for review — no digits, no random tokens.
+5. **Revision retention:** keep last 100 revisions per project and all revisions from last 90 days, whichever is greater; always protect initial, current head, and most recent 10. Admin-configurable.
 
 ---
 
@@ -215,6 +215,6 @@ Phase 2 (comparison, WCAG, typography preview, advanced validation/diffs) stays 
 
 ## 10. Next action
 
-All implementation phases are complete. The remaining work is product-policy confirmation for deletion recovery and revision retention defaults in PRD §15.
+All implementation phases and product-policy decisions are complete. No remaining implementation work is defined.
 
 Note: Context7 documentation lookups failed with `Invalid API key`; package documentation was verified directly from npm and the installed packages instead.

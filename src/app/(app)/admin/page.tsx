@@ -7,6 +7,7 @@ import {
   setAdminStatus,
   setCanonicalReviewStatus,
   updateNamingSettings,
+  updateRetentionSettings,
 } from "@/lib/actions/admin";
 import { getAdminData } from "@/lib/data/admin";
 import { Button } from "@/components/ui/button";
@@ -238,6 +239,48 @@ export default async function AdminPage() {
               <p key={entry.version}>{entry.version} · {entry.entry_count} entries</p>
             ))}
           </div>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Retention and trash</CardTitle>
+          <CardDescription>Recovery window and revision retention policy.</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <form action={updateRetentionSettings} className="grid gap-3 sm:grid-cols-2">
+            <div className="space-y-1">
+              <label className="text-xs text-muted-foreground" htmlFor="trash-days">Trash recovery days</label>
+              <Input id="trash-days" name="trashDays" type="number" min={1} max={365}
+                defaultValue={data.retention?.trash_days ?? 30} />
+            </div>
+            <div className="space-y-1">
+              <label className="text-xs text-muted-foreground" htmlFor="max-revisions">Maximum revisions</label>
+              <Input id="max-revisions" name="maxRevisions" type="number" min={10} max={1000}
+                defaultValue={data.retention?.max_revisions ?? 100} />
+            </div>
+            <div className="space-y-1">
+              <label className="text-xs text-muted-foreground" htmlFor="revision-days">Keep all revisions from last N days</label>
+              <Input id="revision-days" name="revisionDays" type="number" min={1} max={3650}
+                defaultValue={data.retention?.revision_days ?? 90} />
+            </div>
+            <div className="space-y-1">
+              <label className="text-xs text-muted-foreground" htmlFor="protect-recent">Always protect most recent</label>
+              <Input id="protect-recent" name="protectRecent" type="number" min={0} max={100}
+                defaultValue={data.retention?.protect_recent ?? 10} />
+            </div>
+            <div className="space-y-1">
+              <label className="text-xs text-muted-foreground" htmlFor="protect-initial">Protect initial revision</label>
+              <NativeSelect id="protect-initial" name="protectInitial"
+                defaultValue={data.retention?.protect_initial ? "true" : "false"}>
+                <option value="true">Enabled</option>
+                <option value="false">Disabled</option>
+              </NativeSelect>
+            </div>
+            <div className="flex items-end">
+              <Button type="submit" size="sm">Save retention policy</Button>
+            </div>
+          </form>
         </CardContent>
       </Card>
 

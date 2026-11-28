@@ -80,6 +80,7 @@ export async function PUT(request: Request, ctx: { params: Promise<{ id: string 
   }
 
   await syncProjectObservations(id, parsed.data.document as ThemeDocument);
+  await service.rpc("prune_project_revisions", { p_project_id: id });
 
   return NextResponse.json({ revisionId: revision.id, updatedAt });
 }

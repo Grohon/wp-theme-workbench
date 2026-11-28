@@ -242,3 +242,44 @@ export async function updateNamingSettings(formData: FormData): Promise<void> {
   });
   revalidatePath("/admin");
 }
+
+export async function updateRetentionSettings(formData: FormData): Promise<void> {
+  const user = await requireAdmin();
+  const trashDays = Number(field(formData, "trashDays"));
+  const maxRevisions = Number(field(formData, "maxRevisions"));
+  const revisionDays = Number(field(formData, "revisionDays"));
+  const protectRecent = Number(field(formData, "protectRecent"));
+  if (!Number.isInteger(trashDays) || trashDays < 1 || trashDays > 365) {
+    throw new Error("Trash days must be between 1 and 365.");
+  }
+  if (!Number.isInteger(maxRevisions) || maxRevisions < 10 || maxRevisions > 1000) {
+    throw new Error("Maximum revisions must be between 10 and 1000.");
+  }
+  if (!Number.isInteger(revisionDays) || revisionDays < 1 || revisionDays > 3650) {
+    throw new Error("Revision days must be between 1 and 3650.");
+  }
+  if (!Number.isInteger(protectRecent) || protectRecent < 0 || protectRecent > 100) {
+    throw new Error("Protected revisions must be between 0 and 100.");
+  }
+
+  const service = createServiceClient();
+  const { error } = await service
+    .from("retention_settings")
+    .update({
+      trash_days: trashDays,
+      max_revisions: maxRevisions,
+      revision_days: revisionDays,
+      protect_initial: field(formData, "protectInitial") === "true",
+      protect_recent: protectRecent,
+      updated_at: new Date().toISOString(),
+    })
+    .eq("id", true);
+  if (error) throw new Error(error.message);
+  await service.from("color_naming_audit_logs").insert({
+    action: "settings_updated",
+    new_name: `retention ${trashDays}d / ${maxRevisions} revs / ${revisionDays}d`,
+    actor_id: user.id,
+  });
+  revalidatePath("/admin");
+  revalidatePath("/trash");
+}

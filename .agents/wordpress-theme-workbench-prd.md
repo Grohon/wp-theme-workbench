@@ -1,8 +1,8 @@
 # WordPress Theme Workbench — Product Requirements Document
 
 **Document type:** Product / functional requirements  
-**Status:** Phases 1 and 2 shipped; Color Intelligence Engine Phases A–F shipped  
-**Version:** 1.2  
+**Status:** All shipped phases complete; all product-policy decisions resolved  
+**Version:** 1.3  
 **Date:** 28 November 2026  
 **Working product name:** WordPress Theme Workbench (name not finalized)
 
@@ -130,9 +130,10 @@ The persistent desktop sidebar contains:
 9. Typography
 10. Similar colors
 11. Notifications
-12. Settings
-13. My Account
-14. Admin Center (administrators only)
+12. Trash
+13. Settings
+14. My Account
+15. Admin Center (administrators only)
 
 The most specific matching item is highlighted; for example, `/library/identify` highlights **Identify a color**, not **Color Library**.
 
@@ -143,7 +144,7 @@ The sidebar should be collapsible. Expansion state should persist across navigat
 - Clicking a folder name opens its folder page; clicking its chevron expands or collapses nested folders and projects.
 - Expanded folders show direct projects first, then child folders, with indentation by depth.
 - The Folders page presents the tree with routine management forms collapsed behind a **Manage folder** disclosure; detailed creation, move, rename, member, and delete controls also live on each folder page.
-- Deleting a folder moves its projects to the workspace root by default, or deletes them when that option is cleared; child folders are deleted with their parent through the guarded action.
+- Deleting a folder moves its projects to the workspace root by default, or soft-deletes them when that option is cleared; child folders are soft-deleted with their parent through the guarded action and can be restored together.
 - Shared folders show ownership and the current user's effective role where useful.
 
 ### 4.3 Project navigation
@@ -533,7 +534,8 @@ Provide session-level undo/redo for recent editing operations. Undo/redo is dist
 - Store meaningful saved project states and the modifying user/time.
 - Create a revision before replacement, merge, and restoration.
 - Restoring an old revision creates a new revision; it must not erase later history.
-- Revision retention is configurable. Recent work must not be automatically lost under the default policy.
+- Revision retention is administrator-configurable. The default keeps the most recent 100 revisions and all revisions from the last 90 days, whichever is greater, and always protects the initial revision, the current head, and the most recent 10 revisions.
+- Pruning runs after each save and never removes the just-created revision.
 
 ### 9.4 Concurrent editing
 
@@ -574,15 +576,19 @@ Provide an in-app notification center. Important notifications include folder in
 
 Owners and Editors can delete projects in folders they can edit. Owners can delete private projects they own. Viewers cannot delete.
 
-A confirmation step is required. The action should be recorded in activity history. Retention/soft-delete behavior should be defined before implementation so accidental deletion can be recovered where the product policy allows.
+A confirmation step is required. Deletion is a soft delete: the project moves to Trash and can be restored by the project owner or folder Owner/Editor within the configured recovery window (30 days by default). Restoring re-syncs that project's color observations. Permanent removal occurs only when the window expires or an administrator explicitly purges expired items.
 
 ### 11.2 Folder deletion
 
-Only the folder Owner can delete a folder. By default, offer to move its contained projects into the Owner's My Projects area. Provide a separate explicit option to delete the contained projects as well. Never silently delete folder contents.
+Only the folder Owner can delete a folder. By default, its contained projects move to the workspace root. A separate explicit option soft-deletes them with the folder. Child folders are soft-deleted with their parent. Restoring a folder restores its nested folders and any projects that were deleted with it.
 
 ### 11.3 Project movement
 
-The product should support an intentional way to move a project between My Projects and folders, but cross-permission movement rules require final confirmation. At minimum, a move must never expose a private project to new users without an explicit user action and clear destination-permission warning.
+Owners may move projects between the workspace root and folders they own. Editors may move projects within folders they can edit but not across permission boundaries. A private-to-shared move requires an explicit confirmation warning, and moving a folder into itself or a descendant is blocked by a cycle guard.
+
+### 11.4 Trash
+
+The Trash page lists deleted projects and folders with the remaining recovery time and a restore action. Ordinary users can restore only items they are authorized to manage. Administrators can purge items whose recovery window has expired.
 
 ## 12. Settings and user experience
 
@@ -624,7 +630,8 @@ Application administrators do not automatically gain ordinary access to every pr
 - Deterministic standard/descriptive naming engine.
 - Automatic learning from every project's current color data.
 - Extraction from palettes, gradients, duotone, global styles, block-specific styles, and other recognized color-bearing structures.
-- Autosave, undo/redo, revision history, and concurrent-edit conflict detection.
+- Autosave, undo/redo, revision history with configurable retention, and concurrent-edit conflict detection.
+- Soft-delete trash with restore and administrator purge.
 - In-app notifications and lightweight activity history.
 - Administrator tools for users, canonical colors, and color intelligence.
 
@@ -708,17 +715,19 @@ The following criteria define expected behavior for the first release.
 - Important import/restore operations create revisions.
 - Restoring a revision does not erase later revisions.
 - A stale editor session cannot silently overwrite a newer saved revision.
+- Deleted projects and folders appear in Trash and can be restored within the recovery window.
+- Revision pruning preserves the initial revision, current head, most recent 10 revisions, and all revisions from the configured recent-days window.
 - Activity history records meaningful events and does not log every keystroke.
 
-## 15. Decisions still requiring product confirmation
+## 15. Product decisions
 
-The product direction is substantially defined. The following details should be resolved before implementation planning:
+The following decisions were resolved and implemented:
 
 1. **Project movement rules — resolved.** Owners may move projects between the workspace root and folders they own. Editors may move projects within folders they can edit but not across permission boundaries. Moving a folder into itself or a descendant is blocked. A private-to-shared move requires an explicit confirmation warning.
-2. **Deletion recovery — open.** Whether project/folder deletion uses a trash/recovery period and how that relates to revision retention.
+2. **Deletion recovery — resolved.** Project and folder deletion uses a 30-day soft-delete window with restore. Expired items are purged by an administrator action or a scheduled call to the purge function. Revisions remain with their project until purge.
 3. **Learning confidence thresholds — resolved for the current release.** Strong consensus requires naming evidence from at least three distinct projects with 75% agreement, excluding functional role labels. Ambiguous cases use a provisional name and administrator review. Both values are configurable by administrators.
 4. **Canonical name collision handling — resolved for the current release.** Natural OKLCH-derived qualifiers are tried first; if no unique natural name is available, the engine uses a deterministic `<base> Variant` name flagged for administrator review. Numbered suffixes are never used.
-5. **Revision retention defaults — open.** Define a sensible default and administrator controls before implementation, ensuring recent revisions are protected.
+5. **Revision retention defaults — resolved.** Keep the most recent 100 revisions and all revisions from the last 90 days, whichever is greater; always protect the initial revision, current head, and most recent 10. Administrators can configure all values.
 
 ## 16. Explicitly deferred implementation decisions
 

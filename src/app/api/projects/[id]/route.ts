@@ -1,3 +1,4 @@
+import { revalidatePath } from "next/cache";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { requireUser } from "@/lib/auth";
@@ -24,10 +25,17 @@ export async function DELETE(_request: Request, ctx: { params: Promise<{ id: str
   const service = createServiceClient();
   const { error } = await service
     .from("projects")
-    .update({ deleted_at: new Date().toISOString(), updated_by: user.id })
+    .update({
+      deleted_at: new Date().toISOString(),
+      deleted_by: user.id,
+      updated_by: user.id,
+    })
     .eq("id", id);
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
 
   await removeProjectObservations(id);
+  revalidatePath("/trash");
+  revalidatePath("/projects");
+  revalidatePath("/dashboard");
   return NextResponse.json({ ok: true });
 }
