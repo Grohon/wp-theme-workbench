@@ -1,7 +1,7 @@
 import { normalizeHex } from "./normalize";
 import { hexToOklch, type Oklch } from "./oklch";
 
-export const NAMING_ALGORITHM_VERSION = "1.0.0";
+export const NAMING_ALGORITHM_VERSION = "1.1.0";
 
 export type NamingType = "standard" | "descriptive";
 
@@ -22,6 +22,7 @@ export type NamingDependencies = {
   getEvidence?: (hex: string) => PrimaryEvidence[];
   getDictionary?: (hex: string) => Array<{ name: string; source: string }>;
   getExistingNames?: () => string[];
+  findReference?: (hex: string) => { name: string; slug: string; hex: string } | null;
 };
 
 export type NamingDecision = {
@@ -31,7 +32,7 @@ export type NamingDecision = {
   namingType: NamingType;
   algorithmVersion: string;
   reviewRequired: boolean;
-  source: "canonical" | "learned" | "dictionary" | "generated";
+  source: "canonical" | "learned" | "dictionary" | "reference" | "generated";
 };
 
 export type NamingResult =
@@ -126,15 +127,14 @@ export function consensusName(evidence: PrimaryEvidence[]): string | null {
 }
 
 const HUE_FAMILIES: Array<{ max: number; name: string }> = [
-  { max: 15, name: "Red" },
-  { max: 45, name: "Orange" },
-  { max: 70, name: "Yellow" },
-  { max: 160, name: "Green" },
-  { max: 200, name: "Teal" },
-  { max: 250, name: "Blue" },
-  { max: 290, name: "Violet" },
-  { max: 345, name: "Rose" },
-  { max: 360, name: "Red" },
+  { max: 45, name: "Red" },
+  { max: 85, name: "Orange" },
+  { max: 130, name: "Yellow" },
+  { max: 170, name: "Green" },
+  { max: 215, name: "Teal" },
+  { max: 290, name: "Blue" },
+  { max: 345, name: "Violet" },
+  { max: 360, name: "Rose" },
 ];
 
 export function descriptiveName(hex: string): string {
@@ -231,6 +231,22 @@ export function nameHex(input: string, deps: NamingDependencies = {}): NamingRes
         algorithmVersion: NAMING_ALGORITHM_VERSION,
         reviewRequired: false,
         source: "dictionary",
+      },
+    };
+  }
+
+  const reference = deps.findReference?.(hex);
+  if (reference) {
+    return {
+      ok: true,
+      decision: {
+        hex,
+        name: reference.name,
+        slug: reference.slug,
+        namingType: "standard",
+        algorithmVersion: NAMING_ALGORITHM_VERSION,
+        reviewRequired: false,
+        source: "reference",
       },
     };
   }

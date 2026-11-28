@@ -64,6 +64,10 @@ tests/e2e/             critical user flows
 
 Domain modules never import Next.js, React, or Supabase. Keep it that way.
 
+## Color intelligence engine
+
+Phase A of `.agents/writing-block.md` is in place. The app bundles the `color-name-list` vocabulary locally (full dataset plus the curated `bestof` subset), uses Culori for perceptual analysis, and preprocesses an indexed reference table at module initialization. Naming resolves in this order: exact canonical HEX, project consensus, exact dictionary name, perceptually matched reference name, then deterministic descriptive fallback. The algorithm version is `1.1.0`. Reference matching is server-side only, so the dataset is not shipped in client bundles.
+
 ## Security notes
 
 - RLS is the permission boundary. UI checks are hints only.

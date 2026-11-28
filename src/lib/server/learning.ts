@@ -1,5 +1,6 @@
 import "server-only";
 import { extractColorObservations, nameHex, slugify, uniqueName } from "@/lib/domain/color";
+import { bestReferenceName } from "@/lib/domain/color/reference";
 import type { ThemeDocument } from "@/lib/domain/theme-json";
 import { createServiceClient } from "@/lib/supabase/service";
 
@@ -39,6 +40,7 @@ export async function ensureCanonical(hex: string): Promise<void> {
     getDictionary: () =>
       (dictionaryRows ?? []).map((row) => ({ name: row.name, source: row.source })),
     getExistingNames: () => (canonicalRows ?? []).map((row) => row.name),
+    findReference: bestReferenceName,
   });
   if (!decision.ok) return;
 

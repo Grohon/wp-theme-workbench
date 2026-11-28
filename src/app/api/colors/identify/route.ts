@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { nameHex, normalizeHex } from "@/lib/domain/color";
+import { bestReferenceName } from "@/lib/domain/color/reference";
 import { ensureCanonical, getPrimaryEvidence } from "@/lib/server/learning";
 import { createServiceClient } from "@/lib/supabase/service";
 import { createClient } from "@/lib/supabase/server";
@@ -48,6 +49,7 @@ export async function POST(request: Request) {
     getDictionary: () =>
       (dictionaryRows ?? []).map((row) => ({ name: row.name, source: row.source })),
     getExistingNames: () => (canonicalRows ?? []).map((row) => row.name),
+    findReference: bestReferenceName,
   });
 
   if (!result.ok) return NextResponse.json({ error: result.message }, { status: 422 });
