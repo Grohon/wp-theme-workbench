@@ -16,30 +16,58 @@ type Decision = {
   review_status?: string;
 };
 
+type Identification = {
+  decision: Decision;
+  persisted: boolean;
+};
+
 export function IdentifyForm({ initialHex = "" }: { initialHex?: string }) {
   const [hex, setHex] = useState(initialHex);
-  const [decision, setDecision] = useState<Decision | null>(null);
+  const [result, setResult] = useState<Identification | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [adding, setAdding] = useState(false);
+
+  async function requestIdentification(body: { hex: string; preview?: boolean }) {
+    const response = await fetch("/api/colors/identify", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    const payload = (await response.json()) as {
+      decision?: Decision;
+      persisted?: boolean;
+      error?: string;
+    };
+    if (!response.ok || !payload.decision) {
+      throw new Error(payload.error ?? "Identification failed.");
+    }
+    return { decision: payload.decision, persisted: payload.persisted ?? false };
+  }
 
   async function identify() {
     setBusy(true);
     setError(null);
-    setDecision(null);
+    setResult(null);
     try {
-      const response = await fetch("/api/colors/identify", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ hex }),
-      });
-      const payload = (await response.json()) as { decision?: Decision; error?: string };
-      if (!response.ok || !payload.decision) {
-        setError(payload.error ?? "Identification failed.");
-        return;
-      }
-      setDecision(payload.decision);
+      setResult(await requestIdentification({ hex, preview: true }));
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : "Identification failed.");
     } finally {
       setBusy(false);
+    }
+  }
+
+  async function addToLibrary() {
+    if (!result || result.persisted) return;
+    setAdding(true);
+    setError(null);
+    try {
+      setResult(await requestIdentification({ hex: result.decision.hex }));
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : "Could not add color to the library.");
+    } finally {
+      setAdding(false);
     }
   }
 
@@ -48,7 +76,10 @@ export function IdentifyForm({ initialHex = "" }: { initialHex?: string }) {
       <Card>
         <CardHeader>
           <CardTitle>Identify a color</CardTitle>
-          <CardDescription>Accepts shorthand and full HEX, with or without #.</CardDescription>
+          <CardDescription>
+            Accepts shorthand and full HEX, with or without #. Identification is a preview; the color
+            is only saved when you add it to the library.
+          </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
           <div className="space-y-2">
@@ -67,20 +98,34 @@ export function IdentifyForm({ initialHex = "" }: { initialHex?: string }) {
         </CardContent>
       </Card>
 
-      {decision ? (
+      {result ? (
         <Card>
           <CardHeader>
-            <CardTitle>{decision.name}</CardTitle>
-            <CardDescription>{decision.hex}</CardDescription>
+            <CardTitle>{result.decision.name}</CardTitle>
+            <CardDescription>{result.decision.hex}</CardDescription>
           </CardHeader>
           <CardContent className="space-y-3">
-            <div className="h-24 rounded-md border" style={{ backgroundColor: decision.hex }} />
-            <p className="text-sm">Slug: <span className="font-mono">{decision.slug}</span></p>
-            <p className="text-sm">Naming type: {decision.naming_type}</p>
-            <p className="text-sm">Source: {decision.source}</p>
-            <Link href={`/library/${encodeURIComponent(decision.hex)}`} className="text-sm underline">
-              View color record
-            </Link>
+            <div className="h-24 rounded-md border" style={{ backgroundColor: result.decision.hex }} />
+            <p className="text-sm">Slug: <span className="font-mono">{result.decision.slug}</span></p>
+            <p className="text-sm">Naming type: {result.decision.naming_type}</p>
+            <p className="text-sm">Source: {result.decision.source}</p>
+            {result.persisted ? (
+              <>
+                <p className="text-sm text-muted-foreground">Already in your library.</p>
+                <Link href={`/library/${encodeURIComponent(result.decision.hex)}`} className="text-sm underline">
+                  View color record
+                </Link>
+              </>
+            ) : (
+              <div className="space-y-2 border-t pt-3">
+                <p className="text-sm text-muted-foreground">
+                  Not in your library yet. Add it if you want to keep this canonical record.
+                </p>
+                <Button type="button" size="sm" onClick={() => void addToLibrary()} disabled={adding}>
+                  {adding ? "Adding..." : "Add to library"}
+                </Button>
+              </div>
+            )}
           </CardContent>
         </Card>
       ) : null}
