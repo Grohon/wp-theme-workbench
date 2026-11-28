@@ -5,6 +5,7 @@ import { getDashboardData, type FolderCard, type ProjectCard } from "@/lib/data/
 import { userDisplayName } from "@/lib/user";
 import { buttonVariants } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { IdentifyForm } from "@/components/library/identify-form";
 import {
   Card,
   CardContent,
@@ -19,7 +20,7 @@ export const instant = false;
 const quickActions = [
   { href: "/projects/new", label: "New project", icon: Plus },
   { href: "/folders/new", label: "Create folder", icon: FolderPlus },
-  { href: "/library/identify", label: "Color name", icon: Palette },
+  { href: "/library/identify", label: "Identify a color", icon: Palette },
   { href: "/analyze", label: "Analyze theme.json", icon: FileJson2 },
 ];
 
@@ -120,6 +121,21 @@ export default async function DashboardPage() {
             </Link>
           );
         })}
+      </section>
+
+      <section className="space-y-3">
+        <header className="flex flex-wrap items-end justify-between gap-2">
+          <div>
+            <h2>Identify a color</h2>
+            <p className="text-sm text-muted-foreground">
+              Name any HEX value without creating a project. Identification is a preview.
+            </p>
+          </div>
+          <Link href="/library/identify" className="text-sm font-medium text-primary underline underline-offset-4">
+            Open full tool
+          </Link>
+        </header>
+        <IdentifyForm embedded />
       </section>
 
       <section className="space-y-3">

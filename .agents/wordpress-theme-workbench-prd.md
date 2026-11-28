@@ -169,6 +169,8 @@ The dashboard should provide four quick actions:
 - Identify a color
 - Analyze theme.json
 
+An inline **Identify a color** tool appears immediately after the quick actions so the primary naming workflow is available without navigating away. It reuses the same preview-only identification flow as the dedicated page.
+
 Main dashboard sections, in this order:
 
 1. **My Folders** — folder cards with project count and member count.

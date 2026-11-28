@@ -68,8 +68,8 @@ const TOP_ITEMS: NavItem[] = [
 ];
 
 const UTILITY_ITEMS: NavItem[] = [
-  { href: "/library", label: "Color Library", icon: Palette },
   { href: "/library/identify", label: "Identify a color", icon: Pipette },
+  { href: "/library", label: "Color Library", icon: Palette },
   { href: "/contrast", label: "Contrast Checker", icon: Contrast },
   { href: "/compare", label: "Compare themes", icon: GitCompareArrows },
   { href: "/validation", label: "Validation", icon: FileCheck2 },

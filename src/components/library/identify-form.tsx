@@ -25,7 +25,13 @@ type Identification = {
   persisted: boolean;
 };
 
-export function IdentifyForm({ initialHex = "" }: { initialHex?: string }) {
+export function IdentifyForm({
+  initialHex = "",
+  embedded = false,
+}: {
+  initialHex?: string;
+  embedded?: boolean;
+}) {
   const [hex, setHex] = useState(initialHex);
   const [result, setResult] = useState<Identification | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -76,28 +82,32 @@ export function IdentifyForm({ initialHex = "" }: { initialHex?: string }) {
   }
 
   return (
-    <div className="mx-auto w-full max-w-2xl space-y-5">
+    <div className={`mx-auto w-full space-y-5 ${embedded ? "max-w-none" : "max-w-2xl"}`}>
       <Card>
-        <CardHeader>
-          <CardTitle>Identify a color</CardTitle>
-          <CardDescription>
-            Accepts shorthand and full HEX, with or without #. Identification is a preview; the color
-            is only saved when you add it to the library.
-          </CardDescription>
-        </CardHeader>
+        {embedded ? null : (
+          <CardHeader>
+            <CardTitle>Identify a color</CardTitle>
+            <CardDescription>
+              Accepts shorthand and full HEX, with or without #. Identification is a preview; the color
+              is only saved when you add it to the library.
+            </CardDescription>
+          </CardHeader>
+        )}
         <CardContent className="space-y-4">
-          <div className="space-y-2">
-            <Label htmlFor="hex">HEX value</Label>
-            <Input
-              id="hex"
-              value={hex}
-              onChange={(event) => setHex(event.target.value)}
-              placeholder="#123456"
-            />
+          <div className={embedded ? "flex flex-col gap-3 sm:flex-row sm:items-end" : "space-y-2"}>
+            <div className="flex-1 space-y-2">
+              <Label htmlFor={embedded ? "dashboard-hex" : "hex"}>HEX value</Label>
+              <Input
+                id={embedded ? "dashboard-hex" : "hex"}
+                value={hex}
+                onChange={(event) => setHex(event.target.value)}
+                placeholder="#123456"
+              />
+            </div>
+            <Button type="button" onClick={() => void identify()} disabled={busy}>
+              {busy ? "Identifying..." : "Identify"}
+            </Button>
           </div>
-          <Button type="button" onClick={() => void identify()} disabled={busy}>
-            {busy ? "Identifying..." : "Identify"}
-          </Button>
           {error ? <p className="text-sm text-destructive">{error}</p> : null}
         </CardContent>
       </Card>

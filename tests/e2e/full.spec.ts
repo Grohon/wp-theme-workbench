@@ -95,6 +95,9 @@ for (const viewport of [
         await expectNoOverflow(page);
       }
 
+      await page.goto("/dashboard");
+      await page.locator("#dashboard-hex").waitFor();
+
       await page.goto("/library");
       const colorLinks = page.locator("a[href^='/library/%23']");
       await colorLinks.first().waitFor();
