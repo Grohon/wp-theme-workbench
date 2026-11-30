@@ -42,11 +42,20 @@ create trigger trg_set_project_document_counts
   for each row execute function public.set_project_document_counts();
 
 update public.projects p
-   set color_count = counts.color_count,
-       font_family_count = counts.font_family_count
-  from public.project_document_counts(p.document) as counts
- where p.color_count is distinct from counts.color_count
-    or p.font_family_count is distinct from counts.font_family_count;
+   set color_count = (
+         select counts.color_count
+           from public.project_document_counts(p.document) as counts
+       ),
+       font_family_count = (
+         select counts.font_family_count
+           from public.project_document_counts(p.document) as counts
+       )
+ where exists (
+         select 1
+           from public.project_document_counts(p.document) as counts
+          where p.color_count is distinct from counts.color_count
+             or p.font_family_count is distinct from counts.font_family_count
+       );
 
 revoke all on function public.project_document_counts(jsonb) from public, anon;
 grant execute on function public.project_document_counts(jsonb) to authenticated;
