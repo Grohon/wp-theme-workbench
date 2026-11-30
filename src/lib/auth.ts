@@ -8,11 +8,15 @@ export { userDisplayName } from "@/lib/user";
 
 export const getCurrentUser = cache(async (): Promise<AppUser | null> => {
   const supabase = await createClient();
-  const {
-    data: { user },
-    error,
-  } = await supabase.auth.getUser();
-  if (error || !user) return null;
+  let user: Awaited<ReturnType<typeof supabase.auth.getUser>>["data"]["user"] = null;
+  try {
+    const result = await supabase.auth.getUser();
+    user = result.data.user;
+    if (result.error) return null;
+  } catch {
+    return null;
+  }
+  if (!user) return null;
 
   const { data: profile } = await supabase
     .from("profiles")

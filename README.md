@@ -12,7 +12,7 @@ Implementation plan: `.agents/implementation-plan.md`
 - Supabase: Postgres, Auth, Storage, RLS
 - Zod validation, Vitest, Playwright
 
-No Vercel-specific APIs. Deploys to any Node.js host.
+Deploys to Vercel or any Node.js host. `vercel.json` contains deployment settings only; the application code uses no Vercel-specific runtime APIs.
 
 ## Hosted Supabase setup
 
@@ -30,6 +30,24 @@ No Vercel-specific APIs. Deploys to any Node.js host.
    - CLI: `npm run db:link otshpsutktbrqvsyceud`, set `SUPABASE_ACCESS_TOKEN` and `SUPABASE_DB_PASSWORD` in `.env.local`, then `npm run db:push`. The script targets the linked hosted project with `--remote`.
    - SQL Editor: paste `supabase/migrations/*.sql` in filename order and run.
 7. Verify in Table Editor that tables exist and RLS is enabled. The `avatars` storage bucket is created by the migration.
+
+## Vercel deployment
+
+1. Push the repository to GitHub/GitLab/Bitbucket and import it as a new Vercel project. Vercel detects Next.js automatically; the root directory is the repository root.
+2. Keep the build settings from `vercel.json`:
+   - Install command: `npm ci`
+   - Build command: `npm run build`
+3. Add these project environment variables in Vercel (Production, Preview, and Development as needed):
+   - `NEXT_PUBLIC_SUPABASE_URL`
+   - `NEXT_PUBLIC_SUPABASE_ANON_KEY`
+   - `SUPABASE_SERVICE_ROLE_KEY` (server-only; never expose it to the browser)
+   
+   `NEXT_PUBLIC_*` values are inlined at build time, so changing them requires a redeploy. `SUPABASE_ACCESS_TOKEN` and `SUPABASE_DB_PASSWORD` are only needed locally for `npm run db:push`; the running app does not use them.
+4. In Supabase -> Authentication -> URL Configuration, set the Site URL to your Vercel deployment URL and add redirect URLs for both the preview and production domains, for example `https://your-app.vercel.app/**` and `https://your-custom-domain.com/**`.
+5. Apply all Supabase migrations before the first deploy using the CLI or SQL Editor as described above.
+6. Deploy. Server-side Supabase clients read cookies through `next/headers`, which works on Vercel's Node runtime. Remember-me uses a 30-day cookie and sign-out clears it; no server-local session state is required.
+
+The app remains portable: remove `vercel.json` and run `npm ci && npm run build && npm start` on any Node.js host with the same environment variables.
 
 ## Local commands
 
