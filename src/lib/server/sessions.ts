@@ -1,5 +1,5 @@
 import "server-only";
-import pg from "pg";
+import { createClient } from "@/lib/supabase/server";
 
 export type UserSession = {
   id: string;
@@ -10,54 +10,28 @@ export type UserSession = {
   isCurrent: boolean;
 };
 
-/** Reads auth.sessions directly; the Data API does not expose the auth schema. */
+/** Reads the authenticated user's own sessions through a scoped RPC. */
 export async function listUserSessions(
-  userId: string,
   currentSessionId: string | null,
 ): Promise<UserSession[]> {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const password = process.env.SUPABASE_DB_PASSWORD;
-  if (!url || !password) return [];
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("list_own_auth_sessions");
+  if (error) throw new Error(error.message);
 
-  const ref = new URL(url).hostname.split(".")[0];
-  const region = process.env.SUPABASE_DB_REGION || "eu-central-1";
-  const connectionString = `postgresql://postgres.${ref}:${encodeURIComponent(password)}@aws-0-${region}.pooler.supabase.com:5432/postgres`;
-
-  const client = new pg.Client({
-    connectionString,
-    // Local dev often sits behind a TLS-inspecting proxy. Production verifies.
-    ssl: { rejectUnauthorized: process.env.NODE_ENV === "production" },
-    connectionTimeoutMillis: 10_000,
-  });
-
-  try {
-    await client.connect();
-    const result = await client.query<{
-      id: string;
-      created_at: string;
-      updated_at: string | null;
-      user_agent: string | null;
-      ip: string | null;
-    }>(
-      `select id, created_at, updated_at, user_agent, ip::text
-       from auth.sessions
-       where user_id = $1
-       order by created_at desc
-       limit 20`,
-      [userId],
-    );
-
-    return result.rows.map((row) => ({
-      id: row.id,
-      createdAt: row.created_at,
-      lastActiveAt: row.updated_at,
-      userAgent: row.user_agent,
-      ip: row.ip,
-      isCurrent: row.id === currentSessionId,
-    }));
-  } finally {
-    await client.end();
-  }
+  return ((data ?? []) as Array<{
+    id: string;
+    created_at: string;
+    updated_at: string | null;
+    user_agent: string | null;
+    ip: string | null;
+  }>).map((row) => ({
+    id: row.id,
+    createdAt: row.created_at,
+    lastActiveAt: row.updated_at,
+    userAgent: row.user_agent,
+    ip: row.ip,
+    isCurrent: row.id === currentSessionId,
+  }));
 }
 
 export function sessionIdFromJwt(accessToken: string): string | null {

@@ -29,7 +29,7 @@ export default async function AccountPage() {
   const currentSessionId = sessionData.session
     ? sessionIdFromJwt(sessionData.session.access_token)
     : null;
-  const sessions = await listUserSessions(user.id, currentSessionId);
+  const sessions = await listUserSessions(currentSessionId);
   const { data: deletionState } = await supabase
     .from("account_deletion_state")
     .select("state, inventory, requested_at, error")
