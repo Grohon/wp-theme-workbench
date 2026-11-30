@@ -520,3 +520,51 @@
 The application has a solid domain architecture and a working local build/test pipeline, but the audit confirmed critical authorization failures that allow read-only users to modify or delete projects, an invitee-to-Owner escalation path, unauthenticated server-side URL fetching, and irreversible account deletion that can destroy other users' shared data. These are blocking production issues independent of the remaining feature and documentation gaps.
 
 Reassessment should occur only after all P0 findings are remediated, regression-tested with multi-user authorization tests, and re-audited against PRD v1.4.
+
+---
+
+## M. Remediation evidence update (30 November 2026)
+
+**Scope of this section:** implementation and verification performed after the read-only audit above. The original findings are preserved unchanged as the historical baseline. Nothing in this section retroactively claims the code was safe at commit `b350bc7`.
+
+**Implementation commits:** `8df51a2` (all phased remediation work) and `e57167c` (SQL backfill fix found by fixture testing). **Plan:** `docs/remediation/REMEDIATION_PLAN.md`, commit `2af07a0`.
+
+### M.1 Evidence actually collected
+
+1. **Code-level checks** — `npm run typecheck`, `npm run lint`, `npm test` (50/50), `npm run build` all pass.
+2. **Disposable SQL fixture** — a self-contained PostgreSQL 17.12 cluster was created in the approved temp directory with Supabase-compatible scaffolding (`auth.uid()`, `auth.users`, `anon`/`authenticated`/`service_role` roles, `extensions`, `storage`). All **19 migrations** (12 existing + 7 new) applied cleanly in order. This exposed and led to the fix for an invalid `FROM` reference in `20261208000000_project_counters.sql`.
+3. **Disposable security regressions** — **22/22 passed** on that fixture, covering: Viewer denied on save/soft-delete/move via RPC and direct table update; Editor save succeeds and creates a revision; concurrent saves with the same base revision produce one winner and one `40001`/409; pending invitee cannot self-promote and the accept RPC preserves the invited role; folder cycles, trashed-folder moves and unconfirmed private→shared moves are rejected; `anon` cannot execute the save RPC; `find_user_by_email` is denied to `authenticated` and allowed to `service_role`; non-admin cannot set admin status; deletion inventory is owner-scoped.
+4. **Linked project migration** — with explicit approval, the 7 new migrations were applied to the linked project via `supabase db push --remote --yes`. Read-only verification confirmed `color_observations.conflict`, `projects.color_count` and `profiles.deletion_pending_at` now exist.
+5. **Live flow verification** — a real sign-in to `POST /api/colors/identify` with `hex: "ccc"` returned **HTTP 200** and valid JSON (`#CCCCCC` → "Silver"), resolving the empty-body `response.json()` failure demonstrated after deployment.
+
+### M.2 Finding status after remediation
+
+| Finding | Code fix | Fixture evidence | Full-stack evidence | Status |
+|---|---|---|---|---|
+| AUD-001 | 8 user-scoped definer RPCs with lock order + CAS | Viewer denied, Editor allowed, concurrent CAS conflict | Hosted migrations applied | Remediated in code; PostgREST/JWT rerun outstanding |
+| AUD-002 | Accept RPC + role-immutability trigger | Self-promotion blocked, role preserved | Hosted migrations applied | Remediated in code |
+| AUD-003 | Two-phase deletion saga + inventory RPC | Inventory owner-scoped | Auth deletion path not exercised | Partially verified; real GoTrue compensation untested |
+| AUD-004 | Auth guards on all 5 URL routes; hardened fetch helper | n/a (HTTP layer) | Local HTTPS connector POC passed in planning | Remediated in code; deployed SSRF matrix outstanding |
+| AUD-005/007/009 | Atomic `move_folder`, cycle trigger, unbounded `folder_role`, soft-delete policies | Cycle/trashed-folder/boundary rejections pass | Hosted migrations applied | Remediated in code; 60-level E2E outstanding |
+| AUD-006 | `effective_folder_role()` preview + confirmation gating | Enforcement side tested | Preview UI not E2E-tested | Partially verified |
+| AUD-008 | CAS in all save/import/restore RPCs | Concurrent-save test passes | Hosted migrations applied | Remediated in code |
+| AUD-010/011 | Primary-only abstention, conflict rows, stable reactivation | 50 unit tests pass | Multi-project dataset not exercised | Remediated in code; dataset verification outstanding |
+| AUD-012 | Real New Project / New Folder pages | Build passes | Browser E2E not run | Remediated in code |
+| AUD-013 | Same-origin `next` validation | n/a | Redirect E2E not run | Remediated in code |
+| AUD-014/015 | Validated-IP Undici connector, per-hop agents, manual redirects, bounded stream, content type | n/a | Local POC only; deployed runtime untested | Remediated in code; runtime verification outstanding |
+| AUD-016 | CI gated to isolated E2E project with env-driven credentials | n/a | Full fixture harness / E2E run not completed | Partially remediated |
+| AUD-017 | Materialized counters, paginated + memoized navigation, filtered folder-detail | Build passes | Performance measurement outstanding | Remediated in code |
+| AUD-018 | Admin status via definer RPC | Non-admin denial passes | Hosted migrations applied | Remediated in code |
+| CD-11 | `find_user_by_email` service-role only | Grant tests pass | Hosted migrations applied | Remediated in code |
+| E-03–E-06, F-02–F-07 | Learning intent, recommendations, merge/diff, JSON sync | Unit tests pass | Browser E2E not run | Remediated in code |
+
+### M.3 Revised verdict
+
+**CONDITIONAL — NOT READY for production.** The critical defects that justified the original NOT READY verdict now have code fixes, the new schema is applied to the linked project, and the SQL/RPC behavior passed 22 isolated regression tests. However, the audit standard requires evidence from a full stack: PostgREST direct calls with real role JWTs, browser E2E against an isolated seeded project, and SSRF tests in the deployed runtime. Until those are completed, the findings are recorded as **remediated in code but not fully verified**, not as closed.
+
+Remaining verification work:
+1. PostgREST role-JWT regression suite against a disposable full Supabase stack.
+2. Browser E2E with the isolated CI fixture (seeded data, no hosted writes).
+3. Deployed-runtime SSRF matrix (private IP, DNS rebinding, redirects, IPv6 forms, body limit, content type).
+4. Account-deletion saga against a real Auth instance, including failed-Auth compensation.
+5. Re-run the audit checklist against PRD v1.4 and update this verdict with the resulting evidence.
