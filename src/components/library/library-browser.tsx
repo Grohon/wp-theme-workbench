@@ -131,7 +131,7 @@ export function LibraryBrowser() {
       const response = await fetch("/api/colors/identify", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ hex: suggestion.decision.hex }),
+        body: JSON.stringify({ hex: suggestion.decision.hex, addToLibrary: true }),
       });
       const payload = (await response.json()) as { error?: string };
       if (!response.ok || payload.error) {

@@ -38,7 +38,11 @@ export function IdentifyForm({
   const [busy, setBusy] = useState(false);
   const [adding, setAdding] = useState(false);
 
-  async function requestIdentification(body: { hex: string; preview?: boolean }) {
+  async function requestIdentification(body: {
+    hex: string;
+    preview?: boolean;
+    addToLibrary?: boolean;
+  }) {
     const response = await fetch("/api/colors/identify", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -73,7 +77,7 @@ export function IdentifyForm({
     setAdding(true);
     setError(null);
     try {
-      setResult(await requestIdentification({ hex: result.decision.hex }));
+      setResult(await requestIdentification({ hex: result.decision.hex, addToLibrary: true }));
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Could not add color to the library.");
     } finally {

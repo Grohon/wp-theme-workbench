@@ -4,7 +4,9 @@ import { NativeSelect } from "@/components/ui/select-native";
 import { connection } from "next/server";
 import { requireUser } from "@/lib/auth";
 import {
-  deleteAccount,
+  cancelAccountDeletion,
+  confirmAccountDeletion,
+  prepareAccountDeletion,
   signOutOtherSessions,
   updateProfile,
 } from "@/lib/actions/account";
@@ -28,6 +30,23 @@ export default async function AccountPage() {
     ? sessionIdFromJwt(sessionData.session.access_token)
     : null;
   const sessions = await listUserSessions(user.id, currentSessionId);
+  const { data: deletionState } = await supabase
+    .from("account_deletion_state")
+    .select("state, inventory, requested_at, error")
+    .eq("user_id", user.id)
+    .maybeSingle();
+  const deletionPending = deletionState?.state === "deletion_pending";
+  const inventory = (deletionState?.inventory ?? {}) as Record<string, number>;
+  const inventoryLabels: Record<string, string> = {
+    folders_owned: "Owned folders",
+    folders_trashed: "Folders in trash",
+    accepted_folder_memberships: "Shared folder memberships",
+    pending_invitations: "Pending invitations",
+    projects_created: "Projects",
+    projects_trashed: "Projects in trash",
+    notifications: "Notifications",
+    revisions_authored: "Revisions authored",
+  };
 
   return (
     <div className="mx-auto w-full max-w-3xl space-y-6">
@@ -120,19 +139,62 @@ export default async function AccountPage() {
         <CardHeader>
           <CardTitle className="text-destructive">Delete account</CardTitle>
           <CardDescription>
-            Warning: this permanently deletes your account, projects, folders, and learning data. This cannot be undone.
+            Deletion is a two-step process. First we freeze a list of your resources for review;
+            nothing is deleted until you confirm again. Auth deletion cannot be undone.
           </CardDescription>
         </CardHeader>
-        <CardContent>
-          <form action={deleteAccount} className="flex flex-col gap-3 sm:flex-row">
-            <div className="flex-1 space-y-2">
-              <Label htmlFor="delete-confirmation">Type DELETE to confirm</Label>
-              <Input id="delete-confirmation" name="confirmation" placeholder="DELETE" required />
-            </div>
-            <div className="flex items-end">
-              <SubmitButton type="submit" variant="destructive">Delete account</SubmitButton>
-            </div>
-          </form>
+        <CardContent className="space-y-4">
+          {deletionPending ? (
+            <>
+              <div className="space-y-2 rounded-md border px-3 py-2 text-sm">
+                <p className="font-medium">Resources that will be affected</p>
+                {Object.entries(inventoryLabels).map(([key, label]) => (
+                  <p key={key} className="flex justify-between gap-3 text-muted-foreground">
+                    <span>{label}</span>
+                    <span data-tabular>{inventory[key] ?? 0}</span>
+                  </p>
+                ))}
+                {deletionState?.error ? (
+                  <p className="text-destructive">Last failure: {deletionState.error}</p>
+                ) : null}
+              </div>
+              <div className="flex flex-col gap-3 sm:flex-row">
+                <form action={confirmAccountDeletion} className="flex flex-1 flex-col gap-3 sm:flex-row">
+                  <div className="flex-1 space-y-2">
+                    <Label htmlFor="delete-final-confirmation">Type DELETE again to finalize</Label>
+                    <Input
+                      id="delete-final-confirmation"
+                      name="confirmation"
+                      placeholder="DELETE"
+                      required
+                    />
+                  </div>
+                  <div className="flex items-end">
+                    <SubmitButton type="submit" variant="destructive">
+                      Permanently delete account
+                    </SubmitButton>
+                  </div>
+                </form>
+                <form action={cancelAccountDeletion} className="flex items-end">
+                  <SubmitButton type="submit" variant="outline">
+                    Cancel deletion request
+                  </SubmitButton>
+                </form>
+              </div>
+            </>
+          ) : (
+            <form action={prepareAccountDeletion} className="flex flex-col gap-3 sm:flex-row">
+              <div className="flex-1 space-y-2">
+                <Label htmlFor="delete-confirmation">Type DELETE to review what will be removed</Label>
+                <Input id="delete-confirmation" name="confirmation" placeholder="DELETE" required />
+              </div>
+              <div className="flex items-end">
+                <SubmitButton type="submit" variant="destructive">
+                  Review account deletion
+                </SubmitButton>
+              </div>
+            </form>
+          )}
         </CardContent>
       </Card>
     </div>

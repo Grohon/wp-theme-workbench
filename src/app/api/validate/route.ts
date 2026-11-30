@@ -12,6 +12,12 @@ const sourceSchema = z.object({
 });
 
 export async function POST(request: Request) {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+
   const parsed = sourceSchema.safeParse(await request.json());
   if (!parsed.success) return NextResponse.json({ error: "Invalid validation request." }, { status: 400 });
 

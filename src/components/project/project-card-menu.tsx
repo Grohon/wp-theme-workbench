@@ -42,6 +42,12 @@ export function ProjectCardMenu({
   const router = useRouter();
   const [mode, setMode] = useState<Mode>(null);
   const [pending, startTransition] = useTransition();
+  const [destination, setDestination] = useState(project.folderId ?? "");
+  const [boundaryConfirmed, setBoundaryConfirmed] = useState(false);
+
+  // A root project is private to its creator; moving it into a folder can
+  // expose it to that folder's members. Require explicit acknowledgement.
+  const crossesBoundary = project.folderId === null && destination !== "";
 
   function duplicate() {
     startTransition(async () => {
@@ -81,7 +87,13 @@ export function ProjectCardMenu({
             <Pencil />
             Rename
           </DropdownMenuItem>
-          <DropdownMenuItem onClick={() => setMode("move")}>
+          <DropdownMenuItem
+            onClick={() => {
+              setDestination(project.folderId ?? "");
+              setBoundaryConfirmed(false);
+              setMode("move");
+            }}
+          >
             <MoveRight />
             Move to
           </DropdownMenuItem>
@@ -138,7 +150,11 @@ export function ProjectCardMenu({
               <NativeSelect
                 id={`move-${project.id}`}
                 name="folderId"
-                defaultValue={project.folderId ?? ""}
+                value={destination}
+                onChange={(event) => {
+                  setDestination(event.target.value);
+                  setBoundaryConfirmed(false);
+                }}
               >
                 <option value="">Workspace root</option>
                 {folders.map((folder) => (
@@ -148,11 +164,30 @@ export function ProjectCardMenu({
                 ))}
               </NativeSelect>
             </div>
+            {crossesBoundary ? (
+              <div className="space-y-2 rounded-md border border-amber-500/40 px-3 py-2 text-sm">
+                <p className="text-muted-foreground">
+                  This project is currently private in the workspace root. Moving it into a
+                  shared folder will give that folder&apos;s members access.
+                </p>
+                <label className="flex items-center gap-2">
+                  <input
+                    type="checkbox"
+                    checked={boundaryConfirmed}
+                    onChange={(event) => setBoundaryConfirmed(event.target.checked)}
+                  />
+                  <span>I understand this project will become shared.</span>
+                </label>
+              </div>
+            ) : null}
+            <input type="hidden" name="boundaryConfirmed" value={String(boundaryConfirmed)} />
             <DialogFooter>
               <Button type="button" variant="ghost" onClick={() => setMode(null)}>
                 Cancel
               </Button>
-              <SubmitButton type="submit">Move</SubmitButton>
+              <SubmitButton type="submit" disabled={crossesBoundary && !boundaryConfirmed}>
+                Move
+              </SubmitButton>
             </DialogFooter>
           </form>
         </DialogContent>

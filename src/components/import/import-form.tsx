@@ -322,7 +322,7 @@ export function ImportForm({
               <CardDescription>
                 {mode === "create"
                   ? "New document - no existing project to compare."
-                  : `${preview.summary.added} added | ${preview.summary.updated} updated | ${preview.summary.preserved} preserved | ${preview.summary.removed} removed`}
+                  : `${preview.summary.added} added | ${preview.summary.updated} updated | ${preview.summary.preserved} preserved | ${preview.summary.removed} removed | ${(preview.summary as Record<string, number>).explicit_delete ?? 0} explicit deletions`}
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-2">
@@ -334,9 +334,33 @@ export function ImportForm({
                 <p className="text-sm text-muted-foreground">No property changes reported.</p>
               ) : (
                 preview.diff.map((entry, index) => (
-                  <div key={index} className="flex flex-wrap items-center gap-2 rounded-md border px-3 py-2 text-sm">
-                    <Badge variant="outline">{entry.kind}</Badge>
-                    <span className="font-mono text-xs">{entry.path}</span>
+                  <div key={index} className="space-y-2 rounded-md border px-3 py-2 text-sm">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Badge variant={entry.explicitDelete || entry.unsafeArrayReplacement ? "destructive" : "outline"}>
+                        {entry.detail ?? entry.kind}
+                      </Badge>
+                      {entry.explicitDelete ? <Badge variant="secondary">Explicit deletion</Badge> : null}
+                      {entry.unsafeArrayReplacement ? (
+                        <Badge variant="secondary">Unsafe array replacement</Badge>
+                      ) : null}
+                      <span className="font-mono text-xs">{entry.path}</span>
+                    </div>
+                    {entry.before !== undefined || entry.after !== undefined ? (
+                      <div className="grid gap-2 sm:grid-cols-2">
+                        <div className="min-w-0">
+                          <p className="text-xs text-muted-foreground">Before</p>
+                          <pre className="max-h-32 overflow-auto rounded bg-muted/40 p-2 font-mono text-xs">
+                            {entry.before === undefined ? "(absent)" : JSON.stringify(entry.before, null, 2)}
+                          </pre>
+                        </div>
+                        <div className="min-w-0">
+                          <p className="text-xs text-muted-foreground">After</p>
+                          <pre className="max-h-32 overflow-auto rounded bg-muted/40 p-2 font-mono text-xs">
+                            {entry.after === undefined ? "(absent)" : JSON.stringify(entry.after, null, 2)}
+                          </pre>
+                        </div>
+                      </div>
+                    ) : null}
                   </div>
                 ))
               )}

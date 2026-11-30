@@ -1,13 +1,13 @@
 import { expect, test, type Page } from "@playwright/test";
+import { e2eCredentials } from "./credentials";
 
-const email = "demo@wpworkbench.test";
-const password = "DwXQFulh4XbI4mAoUi";
 const suffix = Date.now().toString().slice(-6);
 
 test.describe.configure({ mode: "serial" });
 test.setTimeout(180_000);
 
 async function login(page: Page) {
+  const { email, password } = e2eCredentials();
   await page.goto("/login");
   await page.fill("#email", email);
   await page.fill("#password", password);
@@ -164,6 +164,7 @@ test("auth flow: remember me, logout, and login again", async ({ page }) => {
 });
 
 test("auth flow: without remember me uses a session cookie", async ({ page }) => {
+  const { email, password } = e2eCredentials();
   await page.goto("/login");
   await page.fill("#email", email);
   await page.fill("#password", password);

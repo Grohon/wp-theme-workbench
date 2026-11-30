@@ -15,6 +15,10 @@ export type CanonicalRecord = {
 export type PrimaryEvidence = {
   projectId: string;
   name: string;
+  /** Supplementary observations are diagnostic only and never vote. */
+  isPrimary?: boolean;
+  /** An abstaining primary row records disagreement, not a name. */
+  conflict?: boolean;
 };
 
 export type NamingDependencies = {
@@ -24,7 +28,7 @@ export type NamingDependencies = {
   getExistingNames?: () => string[];
   findReference?: (hex: string) => { name: string; slug: string; hex: string } | null;
   getReferenceAlternatives?: (hex: string) => string[];
-  getConsensusRules?: () => { minProjects: number; agreement: number };
+  getConsensusRules?: () => { minProjects: number; agreement: number; autoApproveHigh?: boolean };
 };
 
 export type NamingConfidence = "High" | "Medium" | "Low";
@@ -101,39 +105,77 @@ export function slugify(name: string): string {
     .replace(/^-+|-+$/g, "");
 }
 
-/** One project contributes at most one primary vote per HEX. */
-export function consensusName(
+/** projectId -> lowercased name -> observed display casings, primary evidence only. */
+function validPrimaryVotes(
   evidence: PrimaryEvidence[],
-  rules: { minProjects: number; agreement: number } = { minProjects: 3, agreement: 0.75 },
-): string | null {
-  const valid = new Map<string, Map<string, number>>();
-
+): Map<string, Map<string, Map<string, number>>> {
+  const valid = new Map<string, Map<string, Map<string, number>>>();
   for (const item of evidence) {
-    const name = item.name.trim();
+    if (item.isPrimary === false || item.conflict) continue;
+    const name = typeof item.name === "string" ? item.name.trim() : "";
     if (!name || isFunctionalName(name)) continue;
     const key = name.toLowerCase();
     if (!valid.has(item.projectId)) valid.set(item.projectId, new Map());
     const projectVotes = valid.get(item.projectId)!;
-    projectVotes.set(key, (projectVotes.get(key) ?? 0) + 1);
+    if (!projectVotes.has(key)) projectVotes.set(key, new Map());
+    const casings = projectVotes.get(key)!;
+    casings.set(name, (casings.get(name) ?? 0) + 1);
   }
+  return valid;
+}
 
+/** Number of projects eligible to vote: exactly one valid primary name each. */
+export function eligiblePrimaryProjectCount(evidence: PrimaryEvidence[]): number {
+  let count = 0;
+  for (const projectVotes of validPrimaryVotes(evidence).values()) {
+    if (projectVotes.size === 1) count += 1;
+  }
+  return count;
+}
+
+/**
+ * One project contributes a vote only when it has exactly one valid PRIMARY name
+ * for this exact, normalized HEX. Supplementary observations and abstaining
+ * (conflicted) primary rows are excluded from both the votes and the denominator.
+ */
+export function consensusName(
+  evidence: PrimaryEvidence[],
+  rules: { minProjects: number; agreement: number; autoApproveHigh?: boolean } = {
+    minProjects: 3,
+    agreement: 0.75,
+  },
+): string | null {
+  const valid = validPrimaryVotes(evidence);
+
+  // A project with zero or several distinct primary names abstains entirely.
   const counts = new Map<string, number>();
-  const projectCount = valid.size;
+  const displayCasings = new Map<string, Map<string, number>>();
+  let projectCount = 0;
   for (const projectVotes of valid.values()) {
-    for (const [name] of projectVotes) {
-      counts.set(name, (counts.get(name) ?? 0) + 1);
+    if (projectVotes.size !== 1) continue;
+    projectCount += 1;
+    const [name, casings] = [...projectVotes.entries()][0];
+    counts.set(name, (counts.get(name) ?? 0) + 1);
+    if (!displayCasings.has(name)) displayCasings.set(name, new Map());
+    const totals = displayCasings.get(name)!;
+    for (const [casing, count] of casings) {
+      totals.set(casing, (totals.get(casing) ?? 0) + count);
     }
   }
 
   if (projectCount < rules.minProjects) return null;
-  const sorted = [...counts.entries()].sort((a, b) => b[1] - a[1]);
+  const sorted = [...counts.entries()].sort(
+    (a, b) => b[1] - a[1] || a[0].localeCompare(b[0]),
+  );
   const [topName, topCount] = sorted[0];
   if (topCount / projectCount < rules.agreement) return null;
 
-  for (const item of evidence) {
-    if (item.name.trim().toLowerCase() === topName) return item.name.trim();
-  }
-  return topName;
+  // Deterministic display casing: most frequent spelling wins, with a stable
+  // alphabetical tie-break so evidence order never changes the learned name.
+  const casings = [...(displayCasings.get(topName)?.entries() ?? [])].sort(
+    (a, b) => b[1] - a[1] || a[0].localeCompare(b[0]),
+  );
+  return casings[0]?.[0] ?? topName;
 }
 
 const HUE_FAMILIES: Array<{ max: number; name: string }> = [
@@ -215,8 +257,10 @@ export function nameHex(input: string, deps: NamingDependencies = {}): NamingRes
   }
 
   const evidence = deps.getEvidence?.(hex) ?? [];
-  const learned = consensusName(evidence, deps.getConsensusRules?.());
+  const rules = deps.getConsensusRules?.();
+  const learned = consensusName(evidence, rules);
   if (learned) {
+    const autoApprove = rules?.autoApproveHigh !== false;
     return {
       ok: true,
       decision: {
@@ -225,10 +269,10 @@ export function nameHex(input: string, deps: NamingDependencies = {}): NamingRes
         slug: slugify(learned),
         namingType: "descriptive",
         algorithmVersion: NAMING_ALGORITHM_VERSION,
-        reviewRequired: false,
+        reviewRequired: !autoApprove,
         confidence: "High",
         alternatives: [],
-        evidence: `Consensus from ${new Set(evidence.map((item) => item.projectId)).size} projects`,
+        evidence: `Consensus from ${eligiblePrimaryProjectCount(evidence)} projects`,
         source: "learned",
       },
     };

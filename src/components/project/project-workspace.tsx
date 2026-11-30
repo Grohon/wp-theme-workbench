@@ -30,6 +30,9 @@ type TabId = (typeof TABS)[number]["id"];
 
 export function ProjectWorkspace({ project }: { project: ProjectWorkspaceData }) {
   const [tab, setTab] = useState<TabId>("settings");
+  // Remount the JSON editor only when history or the restored revision changes
+  // the document outside the editor itself.
+  const [jsonSyncKey, setJsonSyncKey] = useState(0);
   const router = useRouter();
   const editor = useProjectDocument({
     projectId: project.id,
@@ -65,10 +68,28 @@ export function ProjectWorkspace({ project }: { project: ProjectWorkspaceData })
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <Button type="button" size="sm" variant="outline" disabled={!editor.canUndo} onClick={editor.undo}>
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            disabled={!editor.canUndo}
+            onClick={() => {
+              editor.undo();
+              setJsonSyncKey((value) => value + 1);
+            }}
+          >
             Undo
           </Button>
-          <Button type="button" size="sm" variant="outline" disabled={!editor.canRedo} onClick={editor.redo}>
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            disabled={!editor.canRedo}
+            onClick={() => {
+              editor.redo();
+              setJsonSyncKey((value) => value + 1);
+            }}
+          >
             Redo
           </Button>
           <Button type="button" size="sm" onClick={() => void editor.saveNow()}>
@@ -101,6 +122,7 @@ export function ProjectWorkspace({ project }: { project: ProjectWorkspaceData })
       ) : null}
       {tab === "json" ? (
         <JsonTab
+          key={jsonSyncKey}
           projectName={project.name}
           themeDocument={editor.document}
           update={editor.update}
@@ -111,7 +133,10 @@ export function ProjectWorkspace({ project }: { project: ProjectWorkspaceData })
         projectId={project.id}
         baseRevisionId={editor.revisionId}
         currentDocument={editor.document}
-        onRestored={(document, revisionId) => editor.applyRemote(document, revisionId)}
+        onRestored={(document, revisionId) => {
+          editor.applyRemote(document, revisionId);
+          setJsonSyncKey((value) => value + 1);
+        }}
       />
 
       <Dialog open={editor.status === "conflict"}>

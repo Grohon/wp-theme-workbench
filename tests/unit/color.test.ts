@@ -6,8 +6,10 @@ import {
   suggestAccessibleForeground,
   consensusName,
   descriptiveName,
+  eligiblePrimaryProjectCount,
   extractColorObservations,
   hexToOklch,
+  isCssColorFunction,
   isFunctionalName,
   nameHex,
   normalizeHex,
@@ -144,6 +146,74 @@ describe("naming", () => {
   });
 });
 
+describe("primary-only abstention", () => {
+  it("excludes supplementary evidence from votes and the denominator", () => {
+    const evidence = [
+      { projectId: "a", name: "Slate Blue", isPrimary: true },
+      { projectId: "b", name: "Slate Blue", isPrimary: true },
+      { projectId: "c", name: "Slate Blue", isPrimary: true },
+      { projectId: "x", name: "Ocean", isPrimary: false },
+      { projectId: "y", name: "Ocean", isPrimary: false },
+      { projectId: "z", name: "Ocean", isPrimary: false },
+    ];
+    expect(eligiblePrimaryProjectCount(evidence)).toBe(3);
+    expect(consensusName(evidence, { minProjects: 4, agreement: 1 })).toBeNull();
+    expect(consensusName(evidence, { minProjects: 3, agreement: 1 })).toBe("Slate Blue");
+  });
+
+  it("abstains when a single project has conflicting primary names", () => {
+    const evidence = [
+      { projectId: "a", name: "Slate Blue", isPrimary: true },
+      { projectId: "a", name: "Ocean", isPrimary: true },
+      { projectId: "b", name: "Slate Blue", isPrimary: true },
+      { projectId: "c", name: "Slate Blue", isPrimary: true },
+    ];
+    expect(eligiblePrimaryProjectCount(evidence)).toBe(2);
+    expect(consensusName(evidence, { minProjects: 3, agreement: 1 })).toBeNull();
+  });
+
+  it("excludes abstaining conflict rows and repeated occurrences", () => {
+    const evidence = [
+      { projectId: "a", name: "Slate Blue", isPrimary: true },
+      { projectId: "a", name: "Slate Blue", isPrimary: true },
+      { projectId: "b", name: "Slate Blue", isPrimary: true },
+      { projectId: "c", name: "", isPrimary: true, conflict: true },
+      { projectId: "d", name: "Ocean", isPrimary: false },
+    ];
+    expect(eligiblePrimaryProjectCount(evidence)).toBe(2);
+    expect(consensusName(evidence, { minProjects: 3, agreement: 1 })).toBeNull();
+  });
+
+  it("uses deterministic display casing independent of evidence order", () => {
+    const forward = [
+      { projectId: "a", name: "slate blue", isPrimary: true },
+      { projectId: "b", name: "Slate Blue", isPrimary: true },
+      { projectId: "c", name: "Slate Blue", isPrimary: true },
+    ];
+    const reverse = [...forward].reverse();
+    expect(consensusName(forward, { minProjects: 3, agreement: 1 })).toBe("Slate Blue");
+    expect(consensusName(reverse, { minProjects: 3, agreement: 1 })).toBe("Slate Blue");
+  });
+
+  it("gates learned review on auto_approve_high", () => {
+    const getEvidence = () => [
+      { projectId: "a", name: "Slate Blue" },
+      { projectId: "b", name: "Slate Blue" },
+      { projectId: "c", name: "Slate Blue" },
+    ];
+    const approved = nameHex("#123456", {
+      getEvidence,
+      getConsensusRules: () => ({ minProjects: 3, agreement: 1, autoApproveHigh: true }),
+    });
+    const reviewed = nameHex("#123456", {
+      getEvidence,
+      getConsensusRules: () => ({ minProjects: 3, agreement: 1, autoApproveHigh: false }),
+    });
+    expect(approved.ok && approved.decision.reviewRequired).toBe(false);
+    expect(reviewed.ok && reviewed.decision.reviewRequired).toBe(true);
+  });
+});
+
 describe("extraction", () => {
   it("classifies palette entries as primary and other occurrences as supplementary", () => {
     const observations = extractColorObservations(complex as ThemeDocument);
@@ -156,6 +226,36 @@ describe("extraction", () => {
 
     const gradient = observations.filter((item) => item.sourceKind === "gradient");
     expect(gradient.length).toBe(2);
+  });
+
+  it("recognizes rgb/rgba/hsl/hsla as diagnostics without canonical identity", () => {
+    const document = {
+      version: 3,
+      settings: {
+        color: {
+          palette: [
+            { name: "CSS Blue", slug: "css-blue", color: "rgba(0, 0, 255, 0.5)" },
+            { name: "Hex Blue", slug: "hex-blue", color: "#0000ff" },
+          ],
+        },
+      },
+      styles: { color: { text: "hsl(210, 100%, 50%)" } },
+    } as ThemeDocument;
+    const observations = extractColorObservations(document);
+    const diagnostics = observations.filter((item) => !item.canonicalIdentity);
+
+    expect(isCssColorFunction("rgba(0, 0, 255, 0.5)")).toBe(true);
+    expect(isCssColorFunction("#0000FF")).toBe(false);
+    expect(diagnostics.map((item) => item.raw)).toEqual([
+      "rgba(0, 0, 255, 0.5)",
+      "hsl(210, 100%, 50%)",
+    ]);
+    expect(diagnostics.every((item) => !item.isPrimary && item.hex === "")).toBe(true);
+    expect(
+      observations.some(
+        (item) => item.isPrimary && item.hex === "#0000FF" && item.sourceKind === "palette",
+      ),
+    ).toBe(true);
   });
 });
 

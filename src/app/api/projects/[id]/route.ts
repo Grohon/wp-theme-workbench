@@ -2,9 +2,23 @@ import { revalidatePath } from "next/cache";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { requireUser } from "@/lib/auth";
-import { removeProjectObservations } from "@/lib/server/learning";
 import { createClient } from "@/lib/supabase/server";
-import { createServiceClient } from "@/lib/supabase/service";
+
+/** SQLSTATE contract of the project-write RPCs (see 20261203000000_project_write_rpcs.sql). */
+function rpcStatus(error: { code?: string }): number {
+  switch (error.code) {
+    case "22023":
+      return 400;
+    case "42501":
+      return 403;
+    case "P0002":
+      return 404;
+    case "40001":
+      return 409;
+    default:
+      return 500;
+  }
+}
 
 export async function DELETE(_request: Request, ctx: { params: Promise<{ id: string }> }) {
   const { id } = await ctx.params;
@@ -12,28 +26,24 @@ export async function DELETE(_request: Request, ctx: { params: Promise<{ id: str
     return NextResponse.json({ error: "Invalid project id." }, { status: 400 });
   }
 
-  const user = await requireUser();
+  await requireUser();
   const supabase = await createClient();
-  const { data: project } = await supabase
-    .from("projects")
-    .select("id")
-    .eq("id", id)
-    .is("deleted_at", null)
-    .maybeSingle();
-  if (!project) return NextResponse.json({ error: "Project not found." }, { status: 404 });
 
-  const service = createServiceClient();
-  const { error } = await service
-    .from("projects")
-    .update({
-      deleted_at: new Date().toISOString(),
-      deleted_by: user.id,
-      updated_by: user.id,
-    })
-    .eq("id", id);
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+  // Transaction boundary: the RPC locks the project, verifies write permission,
+  // sets deleted_at/deleted_by and deactivates observations atomically, and is idempotent.
+  const { error } = await supabase.rpc("soft_delete_project", { p_project_id: id });
+  if (error) {
+    const status = rpcStatus(error);
+    return NextResponse.json(
+      {
+        error:
+          error.message ||
+          (status === 404 ? "Project not found." : "You do not have permission to delete this project."),
+      },
+      { status },
+    );
+  }
 
-  await removeProjectObservations(id);
   revalidatePath("/trash");
   revalidatePath("/projects");
   revalidatePath("/dashboard");

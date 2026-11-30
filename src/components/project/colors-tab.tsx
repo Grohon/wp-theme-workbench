@@ -164,6 +164,12 @@ export function ColorsTab({ document, update }: { document: ThemeDocument; updat
   function addFromLibrary() {
     const color = library.find((item) => item.hex === libraryHex);
     if (!color) return;
+    if (
+      hexCounts.has(color.hex) &&
+      !window.confirm(`${color.hex} already exists in this palette. Add a duplicate entry anyway?`)
+    ) {
+      return;
+    }
     writePalette([
       ...entries,
       { name: color.name, slug: slugify(color.name), color: color.hex },
@@ -335,6 +341,12 @@ export function ColorsTab({ document, update }: { document: ThemeDocument; updat
                 }
                 if (!name.trim()) {
                   setError("Name is required.");
+                  return;
+                }
+                if (
+                  hexCounts.has(normalized.hex) &&
+                  !window.confirm(`${normalized.hex} already exists in this palette. Add a duplicate entry anyway?`)
+                ) {
                   return;
                 }
                 setError(null);

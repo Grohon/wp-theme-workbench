@@ -1,14 +1,29 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import type { ThemeDocument } from "@/lib/domain/theme-json";
-import { createClient } from "@/lib/supabase/server";
-import { createServiceClient } from "@/lib/supabase/service";
 import { syncProjectObservations } from "@/lib/server/learning";
+import { createClient } from "@/lib/supabase/server";
 
 const saveSchema = z.object({
   baseRevisionId: z.string().uuid().nullable(),
   document: z.record(z.string(), z.unknown()),
 });
+
+/** SQLSTATE contract of the project-write RPCs (see 20261203000000_project_write_rpcs.sql). */
+function rpcStatus(error: { code?: string }): number {
+  switch (error.code) {
+    case "22023":
+      return 400;
+    case "42501":
+      return 403;
+    case "P0002":
+      return 404;
+    case "40001":
+      return 409;
+    default:
+      return 500;
+  }
+}
 
 export async function PUT(request: Request, ctx: { params: Promise<{ id: string }> }) {
   const { id } = await ctx.params;
@@ -23,64 +38,40 @@ export async function PUT(request: Request, ctx: { params: Promise<{ id: string 
     return NextResponse.json({ error: "Invalid save payload" }, { status: 400 });
   }
 
-  const { data: project, error: projectError } = await supabase
-    .from("projects")
-    .select("id, head_revision_id, updated_at")
-    .eq("id", id)
-    .is("deleted_at", null)
-    .maybeSingle();
+  // Transaction boundary: the RPC re-checks authorization, locks the project,
+  // CAS-checks the head revision, inserts the revision and updates the project.
+  const { data: revisionId, error } = await supabase.rpc("save_project_document", {
+    p_project_id: id,
+    p_base_revision_id: parsed.data.baseRevisionId,
+    p_document: parsed.data.document,
+  });
 
-  if (projectError || !project) {
-    return NextResponse.json({ error: "Project not found" }, { status: 404 });
-  }
-
-  const currentHead = project.head_revision_id as string | null;
-  if (currentHead !== parsed.data.baseRevisionId) {
+  if (error) {
+    const status = rpcStatus(error);
+    if (status === 409) {
+      const { data: current } = await supabase
+        .from("projects")
+        .select("head_revision_id, updated_at")
+        .eq("id", id)
+        .maybeSingle();
+      return NextResponse.json(
+        {
+          error: error.message || "Project changed since you opened it",
+          headRevisionId: current?.head_revision_id ?? null,
+          updatedAt: current?.updated_at ?? null,
+        },
+        { status: 409 },
+      );
+    }
     return NextResponse.json(
-      {
-        error: "Project changed since you opened it",
-        headRevisionId: currentHead,
-        updatedAt: project.updated_at,
-      },
-      { status: 409 },
+      { error: error.message || (status === 403 ? "Cannot edit this project" : "Save failed") },
+      { status },
     );
   }
 
-  const updatedAt = new Date().toISOString();
-  const service = createServiceClient();
-  const { data: revision, error: revisionError } = await service
-    .from("revisions")
-    .insert({
-      project_id: id,
-      document: parsed.data.document,
-      kind: "edit",
-      summary: "Visual or JSON edit",
-      created_by: user.id,
-      created_at: updatedAt,
-    })
-    .select("id")
-    .single();
-
-  if (revisionError || !revision) {
-    return NextResponse.json({ error: revisionError?.message ?? "Revision failed" }, { status: 500 });
-  }
-
-  const { error: updateError } = await service
-    .from("projects")
-    .update({
-      document: parsed.data.document,
-      head_revision_id: revision.id,
-      updated_at: updatedAt,
-      updated_by: user.id,
-    })
-    .eq("id", id);
-
-  if (updateError) {
-    return NextResponse.json({ error: updateError.message }, { status: 500 });
-  }
-
+  // Revision pruning already ran inside the RPC. Observation naming lives in the
+  // app layer, so it is reconciled after the write commits: TODO(T-07) move it
+  // into the same database transaction.
   await syncProjectObservations(id, parsed.data.document as ThemeDocument);
-  await service.rpc("prune_project_revisions", { p_project_id: id });
-
-  return NextResponse.json({ revisionId: revision.id, updatedAt });
+  return NextResponse.json({ revisionId, updatedAt: new Date().toISOString() });
 }

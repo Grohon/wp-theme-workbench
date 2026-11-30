@@ -21,20 +21,31 @@ export async function getTrashData() {
   const user = await requireUser();
   const service = createServiceClient();
 
-  const [{ data: settings }, { data: ownedFolders }, { data: ownerMemberships }] = await Promise.all([
-    service
-      .from("retention_settings")
-      .select("trash_days")
-      .eq("id", true)
-      .maybeSingle(),
-    service.from("folders").select("id").eq("owner_id", user.id),
-    service
-      .from("folder_members")
-      .select("folder_id")
-      .eq("user_id", user.id)
-      .eq("role", "owner")
-      .eq("status", "accepted"),
-  ]);
+  const [{ data: settings }, { data: profile }, { data: ownedFolders }, { data: ownerMemberships }] =
+    await Promise.all([
+      service
+        .from("retention_settings")
+        .select("trash_days")
+        .eq("id", true)
+        .maybeSingle(),
+      service
+        .from("profiles")
+        .select("deletion_pending_at")
+        .eq("id", user.id)
+        .maybeSingle(),
+      service.from("folders").select("id").eq("owner_id", user.id),
+      service
+        .from("folder_members")
+        .select("folder_id")
+        .eq("user_id", user.id)
+        .eq("role", "owner")
+        .eq("status", "accepted"),
+    ]);
+
+  // A deletion-pending account must not keep browsing restorable resources.
+  if (profile?.deletion_pending_at) {
+    return { trashDays: settings?.trash_days ?? 30, projects: [], folders: [], isAdmin: user.isAdmin };
+  }
 
   const ownedFolderIds = [
     ...(ownedFolders ?? []).map((folder) => folder.id),

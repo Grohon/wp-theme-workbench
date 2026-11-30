@@ -19,6 +19,12 @@ const previewSchema = z.object({
 });
 
 export async function POST(request: Request) {
+  const authClient = await createClient();
+  const {
+    data: { user },
+  } = await authClient.auth.getUser();
+  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+
   const parsed = previewSchema.safeParse(await request.json());
   if (!parsed.success) {
     return NextResponse.json({ error: "Invalid preview request." }, { status: 400 });
@@ -54,12 +60,8 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Choose a project for replace or merge." }, { status: 400 });
   }
 
+  // Authentication was verified at the start of this handler; reuse that user.
   const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-
   const { data: project, error } = await supabase
     .from("projects")
     .select("document")

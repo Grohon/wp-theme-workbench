@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { requireUser } from "@/lib/auth";
-import { assertFolderRole, isDescendantFolder } from "@/lib/server/access";
+import { assertFolderRole } from "@/lib/server/access";
 import { logActivity } from "@/lib/server/activity";
 import { removeProjectObservations } from "@/lib/server/learning";
 import { createClient } from "@/lib/supabase/server";
@@ -90,22 +90,18 @@ export async function createFolder(formData: FormData): Promise<void> {
 export async function moveFolder(formData: FormData): Promise<void> {
   const folderId = field(formData, "folderId");
   const parentId = optionalId(formData, "parentId");
+  const boundaryConfirmed = field(formData, "boundaryConfirmed") === "true";
   if (!folderId) throw new Error("Folder is required.");
 
   const user = await requireUser();
-  await assertFolderRole(folderId, user.id, ["owner"]);
-  if (parentId) {
-    await assertFolderRole(parentId, user.id, ["owner", "editor"]);
-    if (await isDescendantFolder(parentId, folderId)) {
-      throw new Error("A folder cannot be moved into itself or its descendant.");
-    }
-  }
-
-  const service = createServiceClient();
-  const { error } = await service
-    .from("folders")
-    .update({ parent_id: parentId })
-    .eq("id", folderId);
+  const supabase = await createClient();
+  // The RPC validates auth.uid(), permissions, cycles, trash state and boundary
+  // consent inside one transaction with deterministic row locks.
+  const { error } = await supabase.rpc("move_folder", {
+    p_folder_id: folderId,
+    p_parent_id: parentId,
+    p_boundary_confirmed: boundaryConfirmed,
+  });
   if (error) throw new Error(error.message);
 
   await logActivity({
@@ -144,6 +140,13 @@ export async function deleteFolder(formData: FormData): Promise<void> {
   const moveProjects = field(formData, "moveProjects") === "true";
   if (!folderId) throw new Error("Folder is required.");
   const { user, service } = await requireFolderOwner(folderId);
+  const { data: target } = await service
+    .from("folders")
+    .select("id")
+    .eq("id", folderId)
+    .is("deleted_at", null)
+    .maybeSingle();
+  if (!target) throw new Error("Folder not found or already in the trash.");
   const subtree = await subtreeFolderIds(folderId);
 
   const { data: projectRows } = await service
@@ -195,14 +198,26 @@ export async function inviteFolderMember(formData: FormData): Promise<void> {
   if (role !== "editor" && role !== "viewer") throw new Error("Invalid role.");
 
   const { user, service } = await requireFolderOwner(folderId);
-  const supabase = await createClient();
-  const { data: invitee, error: lookupError } = await supabase.rpc("find_user_by_email", {
+  // find_user_by_email is service-role only after CD-11. The folder-owner
+  // check above is the authorization gate and effective rate limit.
+  const { data: invitee, error: lookupError } = await service.rpc("find_user_by_email", {
     p_email: email,
   });
   if (lookupError) throw new Error(lookupError.message);
   const target = invitee?.[0];
   if (!target) throw new Error("No registered user with that email.");
   if (target.id === user.id) throw new Error("You already own this folder.");
+
+  // Never downgrade an accepted member back to a pending invitation.
+  const { data: existing } = await service
+    .from("folder_members")
+    .select("status")
+    .eq("folder_id", folderId)
+    .eq("user_id", target.id)
+    .maybeSingle();
+  if (existing?.status === "accepted") {
+    throw new Error("User is already a member of this folder. Change their role instead.");
+  }
 
   const { error } = await service.from("folder_members").upsert(
     {
@@ -270,12 +285,12 @@ export async function respondToInvitation(formData: FormData): Promise<void> {
   if (status !== "accepted" && status !== "declined") throw new Error("Invalid response.");
   const user = await requireUser();
   const supabase = await createClient();
-  const { error } = await supabase
-    .from("folder_members")
-    .update({ status, responded_at: new Date().toISOString() })
-    .eq("folder_id", folderId)
-    .eq("user_id", user.id)
-    .eq("status", "pending");
+  // The definer RPC derives the invitee from auth.uid() and updates only
+  // status/responded_at; the role cannot be changed by the invitee.
+  const { error } = await supabase.rpc("respond_to_folder_invitation", {
+    p_folder_id: folderId,
+    p_status: status,
+  });
   if (error) throw new Error(error.message);
   await logActivity({
     actorId: user.id,

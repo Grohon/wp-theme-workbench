@@ -9,7 +9,10 @@ import { createClient } from "@/lib/supabase/server";
 
 const requestSchema = z.object({
   hex: z.string().min(1),
+  // Legacy clients may still send `preview`. It no longer authorizes a write;
+  // persistence requires an explicit add intent.
   preview: z.boolean().optional(),
+  addToLibrary: z.boolean().optional(),
 });
 
 export async function POST(request: Request) {
@@ -69,7 +72,8 @@ export async function POST(request: Request) {
 
   if (!result.ok) return NextResponse.json({ error: result.message }, { status: 422 });
 
-  if (parsed.data.preview) {
+  // Preview-only by default. Any write needs an explicit, separate intent.
+  if (parsed.data.addToLibrary !== true) {
     return NextResponse.json({
       decision: {
         hex: result.decision.hex,

@@ -4,6 +4,7 @@ import {
   addCanonicalAlias,
   removeCanonicalAlias,
   renameCanonicalColor,
+  reviewNamingRecommendation,
   reviewNamingSuggestion,
   setAdminStatus,
   setCanonicalReviewStatus,
@@ -142,17 +143,47 @@ export default async function AdminPage() {
       <Card>
         <CardHeader>
           <CardTitle>Naming recommendations</CardTitle>
+          <CardDescription>
+            Evidence that conflicts with an established canonical name. Accepting preserves the
+            previous name as an alias.
+          </CardDescription>
         </CardHeader>
         <CardContent className="space-y-2 text-sm">
           {data.recommendations.length === 0 ? (
             <p className="text-muted-foreground">No recommendations.</p>
           ) : (
-            data.recommendations.map((item) => (
-              <div key={item.id} className="rounded-md border px-3 py-2">
-                <p>{item.suggested_name} <span className="font-mono text-xs">{item.hex}</span></p>
-                <p className="text-xs text-muted-foreground">{item.status}</p>
-              </div>
-            ))
+            data.recommendations.map((item) => {
+              const autoApproved = item.status === "accepted" && data.settings?.auto_approve_high;
+              return (
+                <div key={item.id} className="space-y-2 rounded-md border px-3 py-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p>
+                      {item.suggested_name} <span className="font-mono text-xs text-muted-foreground">{item.hex}</span>
+                    </p>
+                    <Badge variant={autoApproved ? "default" : item.status === "pending" ? "secondary" : "outline"}>
+                      {autoApproved ? "Auto-approved" : item.status}
+                    </Badge>
+                  </div>
+                  {item.previous_name ? (
+                    <p className="text-xs text-muted-foreground">Replaces: {item.previous_name}</p>
+                  ) : null}
+                  {item.status === "pending" ? (
+                    <div className="flex flex-wrap gap-2">
+                      <form action={reviewNamingRecommendation}>
+                        <input type="hidden" name="recommendationId" value={item.id} />
+                        <input type="hidden" name="status" value="accepted" />
+                        <SubmitButton type="submit" size="xs">Accept</SubmitButton>
+                      </form>
+                      <form action={reviewNamingRecommendation}>
+                        <input type="hidden" name="recommendationId" value={item.id} />
+                        <input type="hidden" name="status" value="rejected" />
+                        <SubmitButton type="submit" size="xs" variant="outline">Reject</SubmitButton>
+                      </form>
+                    </div>
+                  ) : null}
+                </div>
+              );
+            })
           )}
         </CardContent>
       </Card>

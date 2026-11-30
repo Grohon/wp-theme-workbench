@@ -62,7 +62,7 @@ npm run test:e2e
 npm run test:rls:remote
 ```
 
-`test:rls:remote` verifies RLS directly against the linked hosted database without Docker. It creates fixtures in a transaction and rolls them back. It reads credentials from `.env.local`. If a corporate TLS proxy breaks certificate validation, set `NODE_TLS_REJECT_UNAUTHORIZED=0` for that command only.
+`test:rls:remote` verifies RLS directly against a Supabase database without Docker. It creates fixtures in a transaction and rolls them back. Point it only at a dedicated disposable test project via `.env.local`; never run it against production. Certificate verification must stay enabled — do not set `NODE_TLS_REJECT_UNAUTHORIZED=0`. If TLS fails, fix the CA/proxy configuration instead.
 
 ## Layout
 

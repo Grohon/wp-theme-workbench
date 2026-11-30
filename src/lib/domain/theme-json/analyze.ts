@@ -43,6 +43,13 @@ function stringAt(document: ThemeDocument, path: string[]): string | null {
   return typeof value === "string" ? value : null;
 }
 
+/** theme.json uses a numeric `version`; report it instead of dropping it. */
+function versionAt(document: ThemeDocument): string | null {
+  const value = getPath(document, ["version"]);
+  if (typeof value === "number" && Number.isFinite(value)) return String(value);
+  return typeof value === "string" ? value : null;
+}
+
 function arrayAt(document: ThemeDocument, path: string[]): JsonValue[] {
   const value = getPath(document, path);
   return Array.isArray(value) ? value : [];
@@ -112,7 +119,7 @@ export function analyzeThemeJson(document: ThemeDocument): ThemeAnalysis {
 
   return {
     valid: true,
-    schemaVersion: stringAt(document, ["version"]),
+    schemaVersion: versionAt(document),
     layout: {
       contentSize,
       wideSize,

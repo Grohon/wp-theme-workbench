@@ -28,7 +28,7 @@ export async function getAdminData() {
       .limit(500),
     supabase
       .from("naming_recommendations")
-      .select("id, hex, suggested_name, status, created_at")
+      .select("id, hex, suggested_name, status, evidence, previous_name, reviewed_at, created_at")
       .order("created_at", { ascending: false })
       .limit(100),
     supabase

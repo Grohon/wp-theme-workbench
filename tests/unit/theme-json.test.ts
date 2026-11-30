@@ -60,10 +60,13 @@ describe("mergeThemeJson", () => {
     expect(entries.some((entry) => entry.slug === "paper")).toBe(true);
     expect(entries.some((entry) => entry.slug === "coral")).toBe(true);
 
-    const kinds = new Set(result.diff.map((entry) => entry.kind));
+    const kinds = new Set(result.diff.map((entry) => entry.detail ?? entry.kind));
     expect(kinds.has("updated")).toBe(true);
     expect(kinds.has("preserved")).toBe(true);
     expect(kinds.has("added")).toBe(true);
+
+    const slugs = entries.map((entry) => entry.slug);
+    expect(slugs).toEqual(["deep-teal", "paper", "coral"]);
   });
 
   it("replace reports removals", () => {
@@ -71,11 +74,46 @@ describe("mergeThemeJson", () => {
     expect(getPath(result.document, ["vendorProperty"])).toBeUndefined();
     expect(result.diff.some((entry) => entry.kind === "removed")).toBe(true);
   });
+
+  it("reports explicit deletions with before/after values", () => {
+    const base = {
+      settings: {
+        color: {
+          palette: [
+            { slug: "keep", name: "Keep", color: "#FFFFFF" },
+            { slug: "drop", name: "Drop", color: "#000000" },
+          ],
+        },
+      },
+    } as unknown as ThemeDocument;
+    const deletion = {
+      settings: {
+        color: { palette: [{ slug: "drop", name: "Drop", _delete: true }] },
+      },
+    } as unknown as ThemeDocument;
+    const result = mergeThemeJson(base, deletion);
+    const palette = getPath(result.document, ["settings", "color", "palette"]);
+    expect(Array.isArray(palette) && palette.map((item) => (item as { slug: string }).slug)).toEqual(["keep"]);
+
+    const entry = result.diff.find((item) => item.detail === "explicit_delete");
+    expect(entry?.explicitDelete).toBe(true);
+    expect(entry?.before).toMatchObject({ slug: "drop" });
+    expect(entry?.after).toMatchObject({ slug: "drop", _delete: true });
+  });
+
+  it("flags unsafe array replacement when entries have no stable identities", () => {
+    const base = { settings: { color: { palette: ["#FFFFFF", "#000000"] } } } as unknown as ThemeDocument;
+    const incoming = { settings: { color: { palette: ["#123456"] } } } as unknown as ThemeDocument;
+    const result = mergeThemeJson(base, incoming);
+    expect(result.diff.some((entry) => entry.detail === "array_replaced_unsafe")).toBe(true);
+    expect(getPath(result.document, ["settings", "color", "palette"])).toEqual(["#123456"]);
+  });
 });
 
 describe("analyzeThemeJson", () => {
   it("reports layout, colors, and typography", () => {
     const analysis = analyzeThemeJson(basic as ThemeDocument);
+    expect(analysis.schemaVersion).toBe("3");
     expect(analysis.layout.widthDifferencePx).toBe(480);
     expect(analysis.colors.solidCount).toBe(3);
     expect(analysis.typography.fontFamilies).toBe(1);

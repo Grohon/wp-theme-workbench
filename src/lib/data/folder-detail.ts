@@ -4,7 +4,6 @@ import { notFound } from "next/navigation";
 import { z } from "zod";
 import { requireUser } from "@/lib/auth";
 import { effectiveFolderRole } from "@/lib/server/access";
-import { analyzeThemeJson, isRecord, type ThemeDocument } from "@/lib/domain/theme-json";
 import { createClient } from "@/lib/supabase/server";
 
 export type FolderProject = {
@@ -42,7 +41,8 @@ export async function getFolderDetail(id: string) {
       supabase.from("folders").select("id, name, parent_id").order("name"),
       supabase
         .from("projects")
-        .select("id, name, folder_id, updated_at, document")
+        .select("id, name, folder_id, updated_at, color_count, font_family_count")
+        .eq("folder_id", id)
         .is("deleted_at", null)
         .order("updated_at", { ascending: false }),
       supabase.from("folder_members").select("user_id, role, status").eq("folder_id", id),
@@ -65,33 +65,41 @@ export async function getFolderDetail(id: string) {
     cursor = parent.parent_id as string | null;
   }
 
+  const directChildren = (folderRows ?? []).filter((row) => row.parent_id === id);
+  const childIds = directChildren.map((row) => row.id);
+  const { data: childProjectRows } = childIds.length
+    ? await supabase
+        .from("projects")
+        .select("folder_id")
+        .in("folder_id", childIds)
+        .is("deleted_at", null)
+    : { data: [] };
+
   const projectCounts = new Map<string, number>();
-  for (const project of allProjects ?? []) {
+  for (const project of childProjectRows ?? []) {
     const folderId = project.folder_id as string | null;
     if (folderId) projectCounts.set(folderId, (projectCounts.get(folderId) ?? 0) + 1);
   }
+  const childCountByParent = new Map<string, number>();
+  for (const folder of folderRows ?? []) {
+    if (!folder.parent_id) continue;
+    childCountByParent.set(folder.parent_id, (childCountByParent.get(folder.parent_id) ?? 0) + 1);
+  }
 
-  const childFolders: ChildFolder[] = (folderRows ?? [])
-    .filter((row) => row.parent_id === id)
-    .map((row) => ({
-      id: row.id,
-      name: row.name,
-      projectCount: projectCounts.get(row.id) ?? 0,
-      childCount: (folderRows ?? []).filter((child) => child.parent_id === row.id).length,
-    }));
+  const childFolders: ChildFolder[] = directChildren.map((row) => ({
+    id: row.id,
+    name: row.name,
+    projectCount: projectCounts.get(row.id) ?? 0,
+    childCount: childCountByParent.get(row.id) ?? 0,
+  }));
 
-  const projects: FolderProject[] = (allProjects ?? [])
-    .filter((row) => row.folder_id === id)
-    .map((row) => {
-      const analysis = isRecord(row.document) ? analyzeThemeJson(row.document as ThemeDocument) : null;
-      return {
-        id: row.id,
-        name: row.name,
-        updatedAt: row.updated_at,
-        colorCount: analysis?.colors.solidCount ?? 0,
-        fontFamilyCount: analysis?.typography.fontFamilies ?? 0,
-      };
-    });
+  const projects: FolderProject[] = (allProjects ?? []).map((row) => ({
+    id: row.id,
+    name: row.name,
+    updatedAt: row.updated_at,
+    colorCount: row.color_count ?? 0,
+    fontFamilyCount: row.font_family_count ?? 0,
+  }));
 
   const userIds = Array.from(new Set((memberRows ?? []).map((member) => member.user_id)));
   const { data: profiles } = userIds.length

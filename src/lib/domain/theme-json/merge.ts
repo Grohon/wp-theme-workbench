@@ -5,10 +5,17 @@ import {
   type ThemeDocument,
 } from "./json";
 
+/** Buckets used by existing summary counters. */
 export type DiffKind = "added" | "updated" | "removed" | "preserved";
+/** Precise diff kinds, including explicit deletions and unsafe array replacement. */
+export type ExtendedDiffKind = DiffKind | "explicit_delete" | "array_replaced_unsafe";
 
 export type DiffEntry = {
+  /** Summary-compatible bucket; prefer `detail` when present. */
   kind: DiffKind;
+  detail?: ExtendedDiffKind;
+  explicitDelete?: boolean;
+  unsafeArrayReplacement?: boolean;
   path: string;
   before?: JsonValue;
   after?: JsonValue;
@@ -32,6 +39,14 @@ function stableId(value: JsonValue): string | undefined {
   return undefined;
 }
 
+/** An imported item marked for deletion rather than update or preservation. */
+function isDeleteMarker(value: JsonValue): boolean {
+  return (
+    isRecord(value) &&
+    (value.__delete === true || value._delete === true || value.deleted === true)
+  );
+}
+
 function canMergeById(base: JsonValue[], incoming: JsonValue[]) {
   if (incoming.length === 0) return false;
   const incomingIds = incoming.map(stableId);
@@ -43,6 +58,17 @@ function canMergeById(base: JsonValue[], incoming: JsonValue[]) {
 
 function equal(a: JsonValue, b: JsonValue) {
   return JSON.stringify(a) === JSON.stringify(b);
+}
+
+function explicitDelete(path: string, before: JsonValue | undefined, after: JsonValue) {
+  return {
+    kind: "removed" as const,
+    detail: "explicit_delete" as const,
+    explicitDelete: true,
+    path,
+    before,
+    after,
+  };
 }
 
 function mergeValue(
@@ -60,7 +86,18 @@ function mergeValue(
 
     for (const key of keys) {
       const childPath = [...path, key];
+      const pathLabel = childPath.join(".");
       if (Object.hasOwn(incoming, key)) {
+        if (isDeleteMarker(incoming[key])) {
+          diff.push(
+            explicitDelete(
+              pathLabel,
+              Object.hasOwn(base, key) ? base[key] : undefined,
+              incoming[key],
+            ),
+          );
+          continue;
+        }
         if (Object.hasOwn(base, key)) {
           result[key] = mergeValue(
             base[key],
@@ -71,13 +108,13 @@ function mergeValue(
           );
         } else {
           result[key] = cloneJson(incoming[key]);
-          diff.push({ kind: "added", path: childPath.join("."), after: incoming[key] });
+          diff.push({ kind: "added", detail: "added", path: pathLabel, after: incoming[key] });
         }
       } else if (keepBaseOnly) {
         result[key] = cloneJson(base[key]);
-        diff.push({ kind: "preserved", path: childPath.join("."), before: base[key] });
+        diff.push({ kind: "preserved", detail: "preserved", path: pathLabel, before: base[key] });
       } else {
-        diff.push({ kind: "removed", path: childPath.join("."), before: base[key] });
+        diff.push({ kind: "removed", detail: "removed", path: pathLabel, before: base[key] });
       }
     }
     return result;
@@ -85,74 +122,74 @@ function mergeValue(
 
   if (Array.isArray(base) && Array.isArray(incoming)) {
     if (canMergeById(base, incoming)) {
-      const baseById = new Map<string, JsonValue>();
-      for (const item of base) {
-        const id = stableId(item);
-        if (id) baseById.set(id, item);
+      const incomingById = new Map<string, JsonValue>();
+      for (const item of incoming) {
+        incomingById.set(stableId(item)!, item);
       }
 
+      // Existing order is authoritative; imported entries are appended.
       const result: JsonValue[] = [];
       const usedIds = new Set<string>();
 
-      for (const item of incoming) {
+      for (const item of base) {
         const id = stableId(item)!;
-        usedIds.add(id);
-        const existing = baseById.get(id);
-        if (existing) {
-          if (!equal(existing, item)) {
-            diff.push({
-              kind: "updated",
-              path: `${label}[${id}]`,
-              before: existing,
-              after: item,
-            });
+        const next = incomingById.get(id);
+        if (!next) {
+          if (keepBaseOnly) {
+            result.push(cloneJson(item));
+            diff.push({ kind: "preserved", detail: "preserved", path: `${label}[${id}]`, before: item });
+          } else {
+            diff.push({ kind: "removed", detail: "removed", path: `${label}[${id}]`, before: item });
           }
-        } else {
-          diff.push({
-            kind: "added",
-            path: `${label}[${id}]`,
-            after: item,
-          });
+          continue;
         }
-        result.push(cloneJson(item));
+        usedIds.add(id);
+        if (isDeleteMarker(next)) {
+          diff.push(explicitDelete(`${label}[${id}]`, item, next));
+          continue;
+        }
+        if (!equal(item, next)) {
+          diff.push({ kind: "updated", detail: "updated", path: `${label}[${id}]`, before: item, after: next });
+        }
+        result.push(cloneJson(next));
       }
 
-      if (keepBaseOnly) {
-        for (const item of base) {
-          const id = stableId(item)!;
-          if (!usedIds.has(id)) {
-            result.push(cloneJson(item));
-            diff.push({
-              kind: "preserved",
-              path: `${label}[${id}]`,
-              before: item,
-            });
-          }
+      for (const item of incoming) {
+        const id = stableId(item)!;
+        if (usedIds.has(id)) continue;
+        usedIds.add(id);
+        if (isDeleteMarker(item)) {
+          diff.push(explicitDelete(`${label}[${id}]`, undefined, item));
+          continue;
         }
-      } else {
-        for (const item of base) {
-          const id = stableId(item)!;
-          if (!usedIds.has(id)) {
-            diff.push({ kind: "removed", path: `${label}[${id}]`, before: item });
-          }
-        }
+        diff.push({ kind: "added", detail: "added", path: `${label}[${id}]`, after: item });
+        result.push(cloneJson(item));
       }
       return result;
     }
 
     if (!equal(base, incoming)) {
-      diff.push({ kind: "updated", path: label, before: base, after: incoming });
+      // No stable identities: importing cannot safely preserve order, so the
+      // whole array is replaced and the diff is flagged as unsafe.
+      diff.push({
+        kind: "updated",
+        detail: "array_replaced_unsafe",
+        unsafeArrayReplacement: true,
+        path: label,
+        before: base,
+        after: incoming,
+      });
     }
     return cloneJson(incoming);
   }
 
   if (equal(base, incoming)) return cloneJson(incoming);
 
-  diff.push({ kind: "updated", path: label, before: base, after: incoming });
+  diff.push({ kind: "updated", detail: "updated", path: label, before: base, after: incoming });
   return cloneJson(incoming);
 }
 
-/** Imported values win; existing properties absent from the import are preserved. */
+/** Imported values win; existing array order is preserved and new entries appended. */
 export function mergeThemeJson(
   base: ThemeDocument,
   incoming: ThemeDocument,

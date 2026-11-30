@@ -1,12 +1,29 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import type { ThemeDocument } from "@/lib/domain/theme-json";
+import { syncProjectObservations } from "@/lib/server/learning";
 import { createClient } from "@/lib/supabase/server";
-import { createServiceClient } from "@/lib/supabase/service";
 
 const restoreSchema = z.object({
   revisionId: z.string().uuid(),
   baseRevisionId: z.string().uuid().nullable(),
 });
+
+/** SQLSTATE contract of the project-write RPCs (see 20261203000000_project_write_rpcs.sql). */
+function rpcStatus(error: { code?: string }): number {
+  switch (error.code) {
+    case "22023":
+      return 400;
+    case "42501":
+      return 403;
+    case "P0002":
+      return 404;
+    case "40001":
+      return 409;
+    default:
+      return 500;
+  }
+}
 
 export async function GET(_request: Request, ctx: { params: Promise<{ id: string }> }) {
   const { id } = await ctx.params;
@@ -40,19 +57,8 @@ export async function POST(request: Request, ctx: { params: Promise<{ id: string
     return NextResponse.json({ error: "Invalid restore payload" }, { status: 400 });
   }
 
-  const { data: project, error: projectError } = await supabase
-    .from("projects")
-    .select("head_revision_id")
-    .eq("id", id)
-    .is("deleted_at", null)
-    .maybeSingle();
-  if (projectError || !project) {
-    return NextResponse.json({ error: "Project not found" }, { status: 404 });
-  }
-  if ((project.head_revision_id as string | null) !== parsed.data.baseRevisionId) {
-    return NextResponse.json({ error: "Project changed since you opened it" }, { status: 409 });
-  }
-
+  // Read-only lookup for the response body; the RPC re-verifies that the
+  // revision belongs to the project and that the head revision still matches.
   const { data: source, error: sourceError } = await supabase
     .from("revisions")
     .select("document")
@@ -63,37 +69,27 @@ export async function POST(request: Request, ctx: { params: Promise<{ id: string
     return NextResponse.json({ error: "Revision not found" }, { status: 404 });
   }
 
-  const service = createServiceClient();
-  const { data: newRevision, error: revisionError } = await service
-    .from("revisions")
-    .insert({
-      project_id: id,
-      document: source.document,
-      kind: "restored",
-      summary: `Restored revision ${parsed.data.revisionId.slice(0, 8)}`,
-      created_by: user.id,
-    })
-    .select("id")
-    .single();
-  if (revisionError || !newRevision) {
-    return NextResponse.json({ error: revisionError?.message ?? "Restore failed" }, { status: 500 });
-  }
-
-  const { error: updateError } = await service
-    .from("projects")
-    .update({
-      document: source.document,
-      head_revision_id: newRevision.id,
-      updated_at: new Date().toISOString(),
-      updated_by: user.id,
-    })
-    .eq("id", id);
-  if (updateError) {
-    return NextResponse.json({ error: updateError.message }, { status: 500 });
-  }
-
-  return NextResponse.json({
-    revisionId: newRevision.id,
-    document: source.document,
+  // Transaction boundary: permission, lock, CAS, ownership check, new revision
+  // and head/document update are all enforced inside the definer RPC.
+  const { data: revisionId, error } = await supabase.rpc("restore_project_revision", {
+    p_project_id: id,
+    p_revision_id: parsed.data.revisionId,
+    p_base_revision_id: parsed.data.baseRevisionId,
   });
+  if (error) {
+    const status = rpcStatus(error);
+    return NextResponse.json(
+      {
+        error:
+          error.message ||
+          (status === 409 ? "Project changed since you opened it" : "Restore failed"),
+      },
+      { status },
+    );
+  }
+
+  // Observation naming is app-layer code: reconcile after the RPC commits.
+  // TODO(T-07): move this into the same database transaction.
+  await syncProjectObservations(id, source.document as ThemeDocument);
+  return NextResponse.json({ revisionId, document: source.document });
 }

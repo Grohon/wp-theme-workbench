@@ -1,52 +1,120 @@
 import "server-only";
-import { extractColorObservations, nameHex, slugify, uniqueName } from "@/lib/domain/color";
+import {
+  consensusName,
+  extractColorObservations,
+  isFunctionalName,
+  nameHex,
+  slugify,
+  uniqueName,
+  type ColorObservation,
+} from "@/lib/domain/color";
 import { analyzeColor } from "@/lib/domain/color/analysis";
 import { bestReferenceName, findReferenceColors } from "@/lib/domain/color/reference";
-import { getConsensusRules } from "@/lib/server/naming-settings";
+import { normalizeHex } from "@/lib/domain/color/normalize";
+import { getConsensusRules, type ConsensusRules } from "@/lib/server/naming-settings";
 import type { ThemeDocument } from "@/lib/domain/theme-json";
 import { createServiceClient } from "@/lib/supabase/service";
 
 type Evidence = { projectId: string; name: string };
 
+type SupabaseService = ReturnType<typeof createServiceClient>;
+
+/** Primary evidence excludes supplementary rows and abstaining (conflicted) rows. */
 export async function getPrimaryEvidence(hex: string): Promise<Evidence[]> {
+  const normalized = normalizeHex(hex);
+  if (!normalized.ok) return [];
   const service = createServiceClient();
   const { data, error } = await service
     .from("color_observations")
     .select("project_id, name")
-    .eq("hex", hex)
+    .eq("hex", normalized.hex)
     .eq("active", true)
-    .eq("is_primary", true);
+    .eq("is_primary", true)
+    .eq("conflict", false);
   if (error) throw new Error(error.message);
   return (data ?? [])
     .filter((row): row is { project_id: string; name: string } => typeof row.name === "string")
-    .map((row) => ({ projectId: row.project_id, name: row.name }));
+    .filter((row) => row.name.trim() !== "" && !isFunctionalName(row.name))
+    .map((row) => ({ projectId: row.project_id, name: row.name.trim() }));
 }
 
-export async function ensureCanonical(hex: string): Promise<void> {
-  const service = createServiceClient();
+/**
+ * Records a pending (or auto-approved) recommendation when primary evidence
+ * disagrees with an already established canonical name. Repeated syncs do not
+ * duplicate an identical pending recommendation.
+ */
+async function recordConflictingRecommendation(
+  service: SupabaseService,
+  hex: string,
+  canonicalName: string,
+  rules: ConsensusRules,
+): Promise<void> {
+  const evidence = await getPrimaryEvidence(hex);
+  if (evidence.length === 0) return;
+  if (evidence.every((item) => item.name.toLowerCase() === canonicalName.trim().toLowerCase())) {
+    return;
+  }
+
+  const suggested =
+    consensusName(evidence, { ...rules, minProjects: 1, agreement: 0 }) ??
+    [...evidence]
+      .sort((a, b) => a.name.localeCompare(b.name))[0]?.name;
+  if (!suggested || suggested.toLowerCase() === canonicalName.trim().toLowerCase()) return;
+
   const { data: existing } = await service
-    .from("canonical_colors")
-    .select("hex")
+    .from("naming_recommendations")
+    .select("id")
     .eq("hex", hex)
+    .eq("suggested_name", suggested)
+    .eq("status", "pending")
     .maybeSingle();
   if (existing) return;
 
+  const autoApproved = rules.autoApproveHigh && evidence.length >= rules.minProjects;
+  const { error } = await service.from("naming_recommendations").insert({
+    hex,
+    suggested_name: suggested,
+    status: autoApproved ? "accepted" : "pending",
+    reviewed_at: autoApproved ? new Date().toISOString() : null,
+    evidence: {
+      canonicalName,
+      conflictingNames: [...new Set(evidence.map((item) => item.name))],
+      algorithmVersion: "1.1.0",
+    },
+  });
+  if (error) throw new Error(error.message);
+}
+
+export async function ensureCanonical(hex: string): Promise<void> {
+  const normalized = normalizeHex(hex);
+  if (!normalized.ok) return;
+  const value = normalized.hex;
+
+  const service = createServiceClient();
+  const { data: existingCanonical } = await service
+    .from("canonical_colors")
+    .select("hex, name")
+    .eq("hex", value)
+    .maybeSingle();
+  const rules = await getConsensusRules();
+  if (existingCanonical) {
+    await recordConflictingRecommendation(service, value, existingCanonical.name, rules);
+    return;
+  }
+
   const [{ data: dictionaryRows }, { data: canonicalRows }] = await Promise.all([
-    service.from("naming_dictionary").select("name, source").eq("hex", hex),
+    service.from("naming_dictionary").select("name, source").eq("hex", value),
     service.from("canonical_colors").select("name"),
   ]);
 
-  const [evidence, rules] = await Promise.all([
-    getPrimaryEvidence(hex),
-    getConsensusRules(),
-  ]);
-  const decision = nameHex(hex, {
+  const evidence = await getPrimaryEvidence(value);
+  const decision = nameHex(value, {
     getEvidence: () => evidence,
     getDictionary: () =>
       (dictionaryRows ?? []).map((row) => ({ name: row.name, source: row.source })),
     getExistingNames: () => (canonicalRows ?? []).map((row) => row.name),
     findReference: bestReferenceName,
-    getReferenceAlternatives: (value) => findReferenceColors(value, 5).map((match) => match.name),
+    getReferenceAlternatives: (candidate) => findReferenceColors(candidate, 5).map((match) => match.name),
     getConsensusRules: () => rules,
   });
   if (!decision.ok) return;
@@ -67,9 +135,9 @@ export async function ensureCanonical(hex: string): Promise<void> {
     slug = slugify(name);
   }
 
-  const analysis = analyzeColor(hex);
+  const analysis = analyzeColor(value);
   const { error } = await service.from("canonical_colors").insert({
-    hex,
+    hex: value,
     name,
     slug,
     naming_type: decision.decision.namingType,
@@ -85,13 +153,13 @@ export async function ensureCanonical(hex: string): Promise<void> {
   if (error) throw new Error(error.message);
 
   await service.from("color_naming_audit_logs").insert({
-    hex,
+    hex: value,
     action: "created",
     new_name: name,
   });
   if (decision.decision.reviewRequired) {
     await service.from("color_naming_suggestions").insert({
-      hex,
+      hex: value,
       suggested_name: name,
       naming_source: decision.decision.source,
       confidence: decision.decision.confidence,
@@ -109,10 +177,22 @@ type ExistingObservation = {
   hex: string;
   name: string | null;
   is_primary: boolean;
+  conflict: boolean;
   source_kind: string;
   source_path: string;
   active: boolean;
   source_type: string;
+  first_observed_at: string | null;
+};
+
+type DesiredObservation = {
+  hex: string;
+  name: string | null;
+  isPrimary: boolean;
+  conflict: boolean;
+  sourceKind: string;
+  sourcePath: string;
+  isEvidence: boolean;
 };
 
 function observationKey(observation: {
@@ -120,58 +200,147 @@ function observationKey(observation: {
   isPrimary: boolean;
   sourceKind: string;
   sourcePath: string;
+  name?: string | null;
+  isEvidence?: boolean;
 }): string {
-  return observation.isPrimary
-    ? `primary:${observation.hex}`
-    : `supplementary:${observation.hex}:${observation.sourceKind}:${observation.sourcePath}`;
+  if (observation.isPrimary) return `primary:${observation.hex}`;
+  // Conflict evidence rows reuse palette paths, so their name disambiguates
+  // multiple primary names observed at the same palette index.
+  const suffix =
+    observation.isEvidence || (observation.sourceKind === "palette" && observation.name)
+      ? `:evidence:${(observation.name ?? "").trim().toLowerCase()}`
+      : "";
+  return `supplementary:${observation.hex}:${observation.sourceKind}:${observation.sourcePath}${suffix}`;
+}
+
+/**
+ * Builds the desired observation set. At most one primary row per (project, HEX)
+ * exists: conflicting primary names produce a single abstaining row, while every
+ * source path is retained as a supplementary row. Supplementary diagnostics can
+ * never enter this primary set.
+ */
+function buildDesiredObservations(observations: ColorObservation[]): DesiredObservation[] {
+  const primaryNames = new Map<
+    string,
+    Map<string, { name: string; sourceKind: string; sourcePath: string }>
+  >();
+  const supplementary = new Map<string, DesiredObservation>();
+
+  for (const observation of observations) {
+    // CSS function diagnostics have no canonical HEX identity and are not stored.
+    if (!observation.canonicalIdentity || !observation.hex) continue;
+    const name = observation.name?.trim() ?? "";
+    if (observation.isPrimary && name) {
+      if (!primaryNames.has(observation.hex)) primaryNames.set(observation.hex, new Map());
+      const byName = primaryNames.get(observation.hex)!;
+      const key = name.toLowerCase();
+      if (!byName.has(key)) {
+        byName.set(key, {
+          name,
+          sourceKind: observation.sourceKind,
+          sourcePath: observation.sourcePath,
+        });
+      }
+      continue;
+    }
+
+    const desired: DesiredObservation = {
+      hex: observation.hex,
+      name: observation.name,
+      isPrimary: false,
+      conflict: false,
+      sourceKind: observation.sourceKind,
+      sourcePath: observation.sourcePath,
+      isEvidence: false,
+    };
+    supplementary.set(observationKey(desired), desired);
+  }
+
+  const desired: DesiredObservation[] = [];
+  for (const [hex, byName] of primaryNames) {
+    const validNames = [...byName.values()].filter((item) => !isFunctionalName(item.name));
+    const allNames = [...byName.values()];
+    const conflicting = validNames.length > 1;
+    const winner = validNames[0] ?? allNames[0];
+
+    desired.push({
+      hex,
+      name: conflicting ? null : winner.name,
+      isPrimary: true,
+      conflict: conflicting,
+      sourceKind: "palette",
+      sourcePath: winner.sourcePath,
+      isEvidence: false,
+    });
+
+    if (conflicting) {
+      // Retain every disagreeing source path as supplementary evidence so an
+      // administrator can review the conflict without creating extra votes.
+      for (const item of allNames) {
+        const evidence: DesiredObservation = {
+          hex,
+          name: item.name,
+          isPrimary: false,
+          conflict: false,
+          sourceKind: item.sourceKind,
+          sourcePath: item.sourcePath,
+          isEvidence: true,
+        };
+        desired.push(evidence);
+        supplementary.delete(observationKey(evidence));
+      }
+    }
+  }
+
+  desired.push(...supplementary.values());
+  return desired;
 }
 
 export async function syncProjectObservations(
   projectId: string,
   document: ThemeDocument,
 ): Promise<void> {
-  const observations = extractColorObservations(document);
-  const primaryByHex = new Map<string, (typeof observations)[number]>();
-  const supplementary = new Map<string, (typeof observations)[number]>();
+  const desired = buildDesiredObservations(extractColorObservations(document));
 
-  for (const observation of observations) {
-    if (observation.isPrimary && !primaryByHex.has(observation.hex)) {
-      primaryByHex.set(observation.hex, observation);
-    } else if (!observation.isPrimary) {
-      const key = observationKey(observation);
-      if (!supplementary.has(key)) supplementary.set(key, observation);
-    }
-  }
-
-  for (const hex of new Set([
-    ...primaryByHex.keys(),
-    ...[...supplementary.values()].map((item) => item.hex),
-  ])) {
+  for (const hex of new Set(desired.map((item) => item.hex))) {
     await ensureCanonical(hex);
   }
 
   const service = createServiceClient();
   const { data: existingRows, error: fetchError } = await service
     .from("color_observations")
-    .select("id, hex, name, is_primary, source_kind, source_path, active, source_type")
+    .select(
+      "id, hex, name, is_primary, conflict, source_kind, source_path, active, source_type, first_observed_at",
+    )
     .eq("project_id", projectId);
   if (fetchError) throw new Error(fetchError.message);
 
+  // Include inactive rows so a Trash/restore cycle reactivates the original row
+  // (with its ID and first-seen timestamp) instead of inserting a new identity.
   const existing = (existingRows ?? []) as ExistingObservation[];
   const existingByKey = new Map<string, ExistingObservation>();
   for (const row of existing) {
-    if (!row.active) continue;
-    existingByKey.set(
-      row.is_primary
-        ? `primary:${row.hex}`
-        : `supplementary:${row.hex}:${row.source_kind}:${row.source_path}`,
-      row,
-    );
+    const key = observationKey({
+      hex: row.hex,
+      isPrimary: row.is_primary,
+      sourceKind: row.source_kind,
+      sourcePath: row.source_path,
+      name: row.name,
+      isEvidence: !row.is_primary && row.source_kind === "palette" && row.name !== null,
+    });
+    const current = existingByKey.get(key);
+    if (!current || (current.active && !row.active)) continue;
+    if (!current.active && row.active) {
+      existingByKey.set(key, row);
+      continue;
+    }
+    const currentFirst = current.first_observed_at ?? "";
+    const rowFirst = row.first_observed_at ?? "";
+    if (rowFirst < currentFirst) existingByKey.set(key, row);
   }
 
   const now = new Date().toISOString();
   const desiredKeys = new Set<string>();
-  const desired = [...Array.from(primaryByHex.values()), ...Array.from(supplementary.values())];
 
   for (const observation of desired) {
     const key = observationKey(observation);
@@ -188,6 +357,7 @@ export async function syncProjectObservations(
       name: observation.name,
       normalized_name: normalizedName,
       is_primary: observation.isPrimary,
+      conflict: observation.conflict,
       source_kind: observation.sourceKind,
       source_path: observation.sourcePath,
       active: true,
@@ -218,6 +388,8 @@ export async function syncProjectObservations(
       isPrimary: row.is_primary,
       sourceKind: row.source_kind,
       sourcePath: row.source_path,
+      name: row.name,
+      isEvidence: !row.is_primary && row.source_kind === "palette" && row.name !== null,
     });
     if (desiredKeys.has(key)) continue;
     const { error } = await service
@@ -228,7 +400,18 @@ export async function syncProjectObservations(
   }
 }
 
-export async function removeProjectObservations(projectId: string): Promise<void> {
+/** Soft-delete path: observations are deactivated, never hard deleted. */
+export async function deactivateProjectObservations(projectId: string): Promise<void> {
   const service = createServiceClient();
-  await service.from("color_observations").delete().eq("project_id", projectId);
+  const { error } = await service
+    .from("color_observations")
+    .update({ active: false, last_updated_at: new Date().toISOString() })
+    .eq("project_id", projectId)
+    .eq("active", true);
+  if (error) throw new Error(error.message);
+}
+
+/** Backward-compatible alias for older soft-delete call sites. */
+export async function removeProjectObservations(projectId: string): Promise<void> {
+  await deactivateProjectObservations(projectId);
 }

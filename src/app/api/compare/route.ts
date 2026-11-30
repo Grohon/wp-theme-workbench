@@ -63,6 +63,12 @@ async function resolveSource(source: z.infer<typeof sourceSchema>): Promise<Reso
 }
 
 export async function POST(request: Request) {
+  const authClient = await createClient();
+  const {
+    data: { user },
+  } = await authClient.auth.getUser();
+  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+
   const parsed = requestSchema.safeParse(await request.json());
   if (!parsed.success) {
     const detail = parsed.error.issues

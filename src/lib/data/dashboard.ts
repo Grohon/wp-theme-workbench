@@ -1,7 +1,6 @@
 import "server-only";
 import { connection } from "next/server";
 import { requireUser } from "@/lib/auth";
-import { analyzeThemeJson, isRecord, type ThemeDocument } from "@/lib/domain/theme-json";
 import { createClient } from "@/lib/supabase/server";
 import type { AppUser } from "@/lib/user";
 
@@ -46,18 +45,16 @@ function projectCard(row: {
   name: string;
   folder_id: string | null;
   updated_at: string;
-  document: unknown;
+  color_count?: number | null;
+  font_family_count?: number | null;
 }): ProjectCard {
-  const analysis = isRecord(row.document)
-    ? analyzeThemeJson(row.document as ThemeDocument)
-    : null;
   return {
     id: row.id,
     name: row.name,
     folderId: row.folder_id,
     updatedAt: row.updated_at,
-    colorCount: analysis?.colors.solidCount ?? 0,
-    fontFamilyCount: analysis?.typography.fontFamilies ?? 0,
+    colorCount: row.color_count ?? 0,
+    fontFamilyCount: row.font_family_count ?? 0,
   };
 }
 
@@ -80,7 +77,7 @@ export async function getDashboardData(): Promise<DashboardData> {
         .eq("status", "accepted"),
       supabase
         .from("projects")
-        .select("id, name, folder_id, updated_at, document")
+        .select("id, name, folder_id, updated_at, color_count, font_family_count")
         .is("deleted_at", null)
         .order("updated_at", { ascending: false })
         .limit(40),

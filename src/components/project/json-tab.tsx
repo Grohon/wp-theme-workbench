@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import { json } from "@codemirror/lang-json";
 import { search, searchKeymap } from "@codemirror/search";
@@ -34,16 +34,29 @@ export function JsonTab({
 }) {
   const [text, setText] = useState(() => JSON.stringify(themeDocument, null, 2));
   const [error, setError] = useState<string | null>(null);
+  // Tracks the document produced by this editor so undo, redo, and revision
+  // restore can resync the text without overwriting in-progress typing.
+  const localDocumentRef = useRef<ThemeDocument | null>(null);
   const extensions = useMemo(
     () => [json(), search({ top: true }), keymap.of(searchKeymap), EditorView.lineWrapping],
     [],
   );
+
+  useEffect(() => {
+    if (localDocumentRef.current === themeDocument) {
+      localDocumentRef.current = null;
+      return;
+    }
+    setText(JSON.stringify(themeDocument, null, 2));
+    setError(null);
+  }, [themeDocument]);
 
   function onTextChange(value: string) {
     setText(value);
     const parsed = parseThemeJson(value);
     if (parsed.ok) {
       setError(null);
+      localDocumentRef.current = parsed.document;
       update(() => parsed.document);
     } else {
       setError(`${parsed.error.message} (line ${parsed.error.line}, column ${parsed.error.column})`);
@@ -58,6 +71,7 @@ export function JsonTab({
     }
     const formatted = JSON.stringify(parsed.document, null, 2);
     setText(formatted);
+    localDocumentRef.current = parsed.document;
     setError(null);
   }
 

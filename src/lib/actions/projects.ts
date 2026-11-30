@@ -3,11 +3,9 @@
 import { revalidatePath } from "next/cache";
 import { requireUser } from "@/lib/auth";
 import type { ThemeDocument } from "@/lib/domain/theme-json";
-import { assertFolderRole } from "@/lib/server/access";
 import { logActivity } from "@/lib/server/activity";
 import { removeProjectObservations, syncProjectObservations } from "@/lib/server/learning";
 import { createClient } from "@/lib/supabase/server";
-import { createServiceClient } from "@/lib/supabase/service";
 
 function field(formData: FormData, name: string): string {
   const value = formData.get(name);
@@ -19,59 +17,45 @@ function optionalFolderId(formData: FormData): string | null {
   return value || null;
 }
 
-async function assertCanEditFolder(folderId: string) {
-  const user = await requireUser();
-  await assertFolderRole(folderId, user.id, ["owner", "editor"]);
-  return user;
-}
-
-async function createInitialRevision(projectId: string, document: unknown, userId: string) {
-  const service = createServiceClient();
-  const { data: revision, error } = await service
-    .from("revisions")
-    .insert({
-      project_id: projectId,
-      document,
-      kind: "created",
-      summary: "Project created",
-      created_by: userId,
-    })
-    .select("id")
-    .single();
-  if (error) throw new Error(error.message);
-  await service
-    .from("projects")
-    .update({ head_revision_id: revision.id })
-    .eq("id", projectId);
+/** SQLSTATE contract of the project-write RPCs (see 20261203000000_project_write_rpcs.sql). */
+function rpcError(error: { code?: string; message?: string }): Error {
+  switch (error.code) {
+    case "22023": // 400
+      return new Error(error.message || "Invalid input.");
+    case "42501": // 403
+      return new Error(error.message || "You do not have permission for this action.");
+    case "P0002": // 404
+      return new Error(error.message || "Resource not found.");
+    case "40001": // 409
+      return new Error(error.message || "The workspace changed; please retry.");
+    default:
+      return new Error(error.message || "Request failed.");
+  }
 }
 
 export async function createProject(formData: FormData): Promise<void> {
   const name = field(formData, "name");
   if (!name) throw new Error("Project name is required.");
   const folderId = optionalFolderId(formData);
-  const user = folderId ? await assertCanEditFolder(folderId) : await requireUser();
-  const service = createServiceClient();
+  const user = await requireUser();
+  const supabase = await createClient();
   const document = {};
 
-  const { data: project, error } = await service
-    .from("projects")
-    .insert({
-      name,
-      creator_id: user.id,
-      folder_id: folderId,
-      document,
-      source_type: "scratch",
-      updated_by: user.id,
-    })
-    .select("id")
-    .single();
-  if (error) throw new Error(error.message);
+  // Transaction boundary: the RPC locks the destination folder, authorizes the
+  // actor, and inserts the project plus its initial revision atomically.
+  const { data: projectId, error } = await supabase.rpc("create_project", {
+    p_name: name,
+    p_folder_id: folderId,
+    p_document: document,
+  });
+  if (error) throw rpcError(error);
 
-  await createInitialRevision(project.id, document, user.id);
-  await syncProjectObservations(project.id, document as ThemeDocument);
+  // Observation naming is app-layer code; reconcile after the write commits.
+  // TODO(T-07): fold this into the RPC transaction.
+  await syncProjectObservations(projectId, document as ThemeDocument);
   await logActivity({
     actorId: user.id,
-    projectId: project.id,
+    projectId,
     folderId,
     eventType: "project_created",
     summary: `Created project ${name}`,
@@ -128,40 +112,30 @@ export async function duplicateProject(formData: FormData): Promise<void> {
   if (!projectId) throw new Error("Project is required.");
   const user = await requireUser();
   const supabase = await createClient();
+
+  // Read-only lookup for the observation sync and activity summary. The RPC
+  // re-checks source read and destination write rights under lock.
   const { data: source, error: sourceError } = await supabase
     .from("projects")
-    .select("name, folder_id, document, theme_name, theme_version, schema_version, source_type, source_url")
+    .select("name, folder_id, document")
     .eq("id", projectId)
     .is("deleted_at", null)
     .maybeSingle();
   if (sourceError) throw new Error(sourceError.message);
   if (!source) throw new Error("Project not found.");
-  if (source.folder_id) await assertCanEditFolder(source.folder_id);
 
-  const service = createServiceClient();
-  const { data: copy, error } = await service
-    .from("projects")
-    .insert({
-      name: `${source.name} (Copy)`,
-      creator_id: user.id,
-      folder_id: source.folder_id,
-      document: source.document,
-      theme_name: source.theme_name,
-      theme_version: source.theme_version,
-      schema_version: source.schema_version,
-      source_type: "duplicate",
-      source_url: source.source_url,
-      updated_by: user.id,
-    })
-    .select("id")
-    .single();
-  if (error) throw new Error(error.message);
+  // Transaction boundary: source project and destination folder chain are
+  // locked before the copy and its initial revision are inserted.
+  const { data: copyId, error } = await supabase.rpc("duplicate_project", {
+    p_project_id: projectId,
+    p_destination_folder_id: source.folder_id,
+  });
+  if (error) throw rpcError(error);
 
-  await createInitialRevision(copy.id, source.document, user.id);
-  await syncProjectObservations(copy.id, source.document as ThemeDocument);
+  await syncProjectObservations(copyId, source.document as ThemeDocument);
   await logActivity({
     actorId: user.id,
-    projectId: copy.id,
+    projectId: copyId,
     folderId: source.folder_id,
     eventType: "project_duplicated",
     summary: `Duplicated project ${source.name}`,
@@ -174,25 +148,18 @@ export async function moveProject(formData: FormData): Promise<void> {
   const projectId = field(formData, "projectId");
   const folderId = optionalFolderId(formData);
   if (!projectId) throw new Error("Project is required.");
-  if (folderId) await assertCanEditFolder(folderId);
-
   const user = await requireUser();
   const supabase = await createClient();
-  const { data: existing } = await supabase
-    .from("projects")
-    .select("id")
-    .eq("id", projectId)
-    .is("deleted_at", null)
-    .maybeSingle();
-  if (!existing) throw new Error("Project not found or you cannot edit it.");
 
-  const service = createServiceClient();
-  const { error } = await service
-    .from("projects")
-    .update({ folder_id: folderId, updated_by: user.id })
-    .eq("id", projectId)
-    .is("deleted_at", null);
-  if (error) throw new Error(error.message);
+  // Transaction boundary: the RPC locks the project then both folder chains,
+  // checks write rights on each side, and enforces the shared-folder boundary.
+  const { error } = await supabase.rpc("move_project", {
+    p_project_id: projectId,
+    p_folder_id: folderId,
+    p_boundary_confirmed: field(formData, "boundaryConfirmed") === "true",
+  });
+  if (error) throw rpcError(error);
+
   await logActivity({
     actorId: user.id,
     projectId,

@@ -1,4 +1,5 @@
 import "server-only";
+import { cache } from "react";
 import type { AppUser } from "@/lib/user";
 import {
   type NavigationData,
@@ -10,25 +11,49 @@ import { createClient } from "@/lib/supabase/server";
 export type { NavigationData, SidebarFolder, SidebarProject };
 export { collectFolderProjects, flattenFolderTree } from "@/lib/navigation/types";
 
-export async function getNavigationData(user: AppUser): Promise<NavigationData> {
+async function fetchAllRows<T>(
+  fetchPage: (from: number, to: number) => PromiseLike<{ data: T[] | null; error: { message: string } | null }>,
+  pageSize = 1000,
+): Promise<T[]> {
+  const rows: T[] = [];
+  for (let from = 0; ; from += pageSize) {
+    const { data, error } = await fetchPage(from, from + pageSize - 1);
+    if (error) throw new Error(error.message);
+    const page = data ?? [];
+    rows.push(...page);
+    if (page.length < pageSize) return rows;
+  }
+}
+
+export const getNavigationData = cache(async (user: AppUser): Promise<NavigationData> => {
   const supabase = await createClient();
-  const [{ data: folderRows }, { data: projectRows }, { data: membershipRows }] = await Promise.all([
-    supabase
-      .from("folders")
-      .select("id, name, owner_id, parent_id")
-      .order("name")
-      .limit(500),
-    supabase
-      .from("projects")
-      .select("id, name, folder_id, creator_id")
-      .is("deleted_at", null)
-      .order("name")
-      .limit(500),
-    supabase
-      .from("folder_members")
-      .select("folder_id, role")
-      .eq("user_id", user.id)
-      .eq("status", "accepted"),
+  const [folderRows, projectRows, membershipRows] = await Promise.all([
+    fetchAllRows<{ id: string; name: string; owner_id: string; parent_id: string | null }>(
+      (from, to) =>
+        supabase
+          .from("folders")
+          .select("id, name, owner_id, parent_id")
+          .is("deleted_at", null)
+          .order("name")
+          .range(from, to),
+    ),
+    fetchAllRows<{ id: string; name: string; folder_id: string | null; creator_id: string }>(
+      (from, to) =>
+        supabase
+          .from("projects")
+          .select("id, name, folder_id, creator_id")
+          .is("deleted_at", null)
+          .order("name")
+          .range(from, to),
+    ),
+    fetchAllRows<{ folder_id: string; role: string }>((from, to) =>
+      supabase
+        .from("folder_members")
+        .select("folder_id, role")
+        .eq("user_id", user.id)
+        .eq("status", "accepted")
+        .range(from, to),
+    ),
   ]);
 
   const folderMap = new Map(
@@ -111,4 +136,4 @@ export async function getNavigationData(user: AppUser): Promise<NavigationData> 
     sharedFolders,
     sharedProjects: [],
   };
-}
+});

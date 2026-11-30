@@ -1,8 +1,11 @@
 import "server-only";
 import { connection } from "next/server";
 import { requireUser } from "@/lib/auth";
-import { analyzeThemeJson, isRecord, type ThemeDocument } from "@/lib/domain/theme-json";
-import { flattenFolderTree, getNavigationData } from "@/lib/data/navigation";
+import {
+  flattenFolderTree,
+  getNavigationData,
+  type SidebarFolder,
+} from "@/lib/data/navigation";
 import { createClient } from "@/lib/supabase/server";
 
 export type ProjectItem = {
@@ -20,6 +23,16 @@ export type ProjectsData = {
   folders: Array<{ id: string; name: string; label: string; canEdit: boolean }>;
 };
 
+function collectRoles(
+  folders: SidebarFolder[],
+  roles: Map<string, "owner" | "editor" | "viewer">,
+) {
+  for (const folder of folders) {
+    roles.set(folder.id, folder.role);
+    collectRoles(folder.children, roles);
+  }
+}
+
 export async function getProjectsData(): Promise<ProjectsData> {
   await connection();
   const user = await requireUser();
@@ -28,36 +41,36 @@ export async function getProjectsData(): Promise<ProjectsData> {
 
   const { data: projectRows } = await supabase
     .from("projects")
-    .select("id, name, folder_id, updated_at, document")
+    .select("id, name, folder_id, updated_at, color_count, font_family_count")
     .is("deleted_at", null)
     .order("updated_at", { ascending: false });
+
+  const roles = new Map<string, "owner" | "editor" | "viewer">();
+  collectRoles(navigation.workspaceFolders, roles);
+  collectRoles(navigation.sharedFolders, roles);
 
   const folderLabels = new Map<string, { name: string; label: string; canEdit: boolean }>();
   for (const folder of [
     ...flattenFolderTree(navigation.workspaceFolders),
     ...flattenFolderTree(navigation.sharedFolders),
   ]) {
+    const role = roles.get(folder.id);
     folderLabels.set(folder.id, {
       name: folder.name,
       label: folder.label,
-      canEdit: true,
+      canEdit: role === "owner" || role === "editor",
     });
   }
 
-  const projects = (projectRows ?? []).map((row) => {
-    const analysis = isRecord(row.document)
-      ? analyzeThemeJson(row.document as ThemeDocument)
-      : null;
-    return {
-      id: row.id,
-      name: row.name,
-      folderId: row.folder_id,
-      folderName: row.folder_id ? folderLabels.get(row.folder_id)?.label ?? null : null,
-      updatedAt: row.updated_at,
-      colorCount: analysis?.colors.solidCount ?? 0,
-      fontFamilyCount: analysis?.typography.fontFamilies ?? 0,
-    };
-  });
+  const projects = (projectRows ?? []).map((row) => ({
+    id: row.id,
+    name: row.name,
+    folderId: row.folder_id,
+    folderName: row.folder_id ? folderLabels.get(row.folder_id)?.label ?? null : null,
+    updatedAt: row.updated_at,
+    colorCount: row.color_count ?? 0,
+    fontFamilyCount: row.font_family_count ?? 0,
+  }));
 
   return {
     projects,

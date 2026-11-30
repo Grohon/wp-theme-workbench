@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { slugify } from "@/lib/domain/color";
 import { requireUser } from "@/lib/auth";
+import { createClient } from "@/lib/supabase/server";
 import { createServiceClient } from "@/lib/supabase/service";
 
 async function requireAdmin() {
@@ -22,11 +23,14 @@ export async function setAdminStatus(formData: FormData): Promise<void> {
   const isAdmin = field(formData, "isAdmin") === "true";
   if (!userId) throw new Error("User is required.");
 
-  const service = createServiceClient();
-  const { error } = await service
-    .from("profiles")
-    .update({ is_admin: isAdmin })
-    .eq("id", userId);
+  // Service-role writes have no JWT, so guard_profile_changes rejects them.
+  // The definer RPC validates the acting admin's JWT and is invoked with the
+  // authenticated user's client.
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("set_admin_status", {
+    p_user_id: userId,
+    p_is_admin: isAdmin,
+  });
   if (error) throw new Error(error.message);
   revalidatePath("/admin");
 }
@@ -209,6 +213,80 @@ export async function reviewNamingSuggestion(formData: FormData): Promise<void> 
     .eq("id", suggestionId);
   if (error) throw new Error(error.message);
   revalidatePath("/admin");
+}
+
+/** Accept or reject a naming recommendation, preserving the old name as an alias. */
+export async function reviewNamingRecommendation(formData: FormData): Promise<void> {
+  const user = await requireAdmin();
+  const recommendationId = field(formData, "recommendationId");
+  const status = field(formData, "status");
+  if (!recommendationId || !["accepted", "rejected"].includes(status)) {
+    throw new Error("Invalid recommendation review.");
+  }
+
+  const service = createServiceClient();
+  const { data: recommendation } = await service
+    .from("naming_recommendations")
+    .select("id, hex, suggested_name, status")
+    .eq("id", recommendationId)
+    .maybeSingle();
+  if (!recommendation) throw new Error("Recommendation not found.");
+  if (recommendation.status === status) return;
+
+  let previousName: string | null = null;
+  if (status === "accepted") {
+    const { data: current } = await service
+      .from("canonical_colors")
+      .select("name")
+      .eq("hex", recommendation.hex)
+      .maybeSingle();
+    if (current && current.name !== recommendation.suggested_name) {
+      previousName = current.name;
+      await service.from("color_aliases").upsert(
+        {
+          hex: recommendation.hex,
+          alias: current.name,
+          alias_normalized: current.name.trim().toLowerCase(),
+          created_by: user.id,
+        },
+        { onConflict: "hex,alias_normalized", ignoreDuplicates: true },
+      );
+      const slug = slugify(recommendation.suggested_name);
+      if (!slug) throw new Error("Suggested name must contain letters or numbers.");
+      const { error } = await service
+        .from("canonical_colors")
+        .update({
+          name: recommendation.suggested_name,
+          slug,
+          approved_by: user.id,
+          review_status: "approved",
+          updated_at: new Date().toISOString(),
+        })
+        .eq("hex", recommendation.hex);
+      if (error) throw new Error(error.message);
+    }
+  }
+
+  const { error } = await service
+    .from("naming_recommendations")
+    .update({
+      status,
+      reviewed_by: user.id,
+      reviewed_at: new Date().toISOString(),
+      previous_name: previousName,
+    })
+    .eq("id", recommendationId);
+  if (error) throw new Error(error.message);
+
+  await service.from("color_naming_audit_logs").insert({
+    hex: recommendation.hex,
+    action: status === "accepted" ? "suggestion_approved" : "suggestion_rejected",
+    previous_name: previousName,
+    new_name: recommendation.suggested_name,
+    actor_id: user.id,
+  });
+  revalidatePath("/admin");
+  revalidatePath(`/library/${encodeURIComponent(recommendation.hex)}`);
 }
 
 export async function updateNamingSettings(formData: FormData): Promise<void> {

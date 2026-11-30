@@ -11,15 +11,29 @@ export type ObservationSource =
   | "other";
 
 export type ColorObservation = {
+  /** Canonical six-digit HEX, or an empty string for non-canonical diagnostics. */
   hex: string;
   name: string | null;
   isPrimary: boolean;
   sourceKind: ObservationSource;
   sourcePath: string;
   raw: string;
+  /** False for rgb/rgba/hsl/hsla values: recognized, but never a canonical identity. */
+  canonicalIdentity: boolean;
 };
 
 const PRESET_PATTERN = /^var:preset\|color\|([^|]+)$/i;
+const CSS_FUNCTION_PATTERN = /\b(rgba?|hsla?)\([^)]*\)/i;
+const CSS_FUNCTION_GLOBAL = /\b(rgba?|hsla?)\([^)]*\)/gi;
+
+/** CSS color functions are recognized for diagnostics, not canonical identity. */
+export function isCssColorFunction(value: string): boolean {
+  return CSS_FUNCTION_PATTERN.test(value.trim());
+}
+
+function cssColorFunctions(value: string): string[] {
+  return value.match(CSS_FUNCTION_GLOBAL) ?? [];
+}
 
 function classifyPath(path: readonly string[]): ObservationSource {
   const [root, group, child] = path;
@@ -39,7 +53,23 @@ export function extractColorObservations(document: ThemeDocument): ColorObservat
     palette.forEach((entry, index) => {
       if (!isRecord(entry) || typeof entry.color !== "string") return;
       const normalized = normalizeHex(entry.color);
-      if (!normalized.ok) return;
+      const sourcePath = `settings.color.palette[${index}]`;
+      if (!normalized.ok) {
+        // A CSS function in the palette is still diagnostic-only; it must not
+        // become a primary vote or a canonical HEX identity.
+        for (const raw of cssColorFunctions(entry.color)) {
+          observations.push({
+            hex: "",
+            name: null,
+            isPrimary: false,
+            sourceKind: "palette",
+            sourcePath,
+            raw,
+            canonicalIdentity: false,
+          });
+        }
+        return;
+      }
       const name = typeof entry.name === "string" ? entry.name : null;
       const slug = typeof entry.slug === "string" ? entry.slug : null;
       if (slug) paletteBySlug.set(slug.toLowerCase(), { hex: normalized.hex, name });
@@ -48,8 +78,9 @@ export function extractColorObservations(document: ThemeDocument): ColorObservat
         name,
         isPrimary: name !== null,
         sourceKind: "palette",
-        sourcePath: `settings.color.palette[${index}]`,
+        sourcePath,
         raw: entry.color,
+        canonicalIdentity: true,
       });
     });
   }
@@ -69,9 +100,22 @@ export function extractColorObservations(document: ThemeDocument): ColorObservat
             sourceKind: "preset_reference",
             sourcePath: path.join("."),
             raw: value,
+            canonicalIdentity: true,
           });
         }
         return;
+      }
+
+      for (const raw of cssColorFunctions(value)) {
+        observations.push({
+          hex: "",
+          name: null,
+          isPrimary: false,
+          sourceKind: classifyPath(path),
+          sourcePath: path.join("."),
+          raw,
+          canonicalIdentity: false,
+        });
       }
 
       const embeddedHex = /#[0-9a-f]{6}\b|#[0-9a-f]{3}\b/gi;
@@ -86,6 +130,7 @@ export function extractColorObservations(document: ThemeDocument): ColorObservat
           sourceKind: classifyPath(path),
           sourcePath: path.join("."),
           raw: match[0],
+          canonicalIdentity: true,
         });
       }
       return;

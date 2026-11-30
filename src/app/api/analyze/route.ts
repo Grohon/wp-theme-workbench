@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { analyzeThemeJson, parseThemeJson, type ThemeDocument } from "@/lib/domain/theme-json";
 import { fetchSafeJson } from "@/lib/server/url-fetch";
+import { createClient } from "@/lib/supabase/server";
 
 const requestSchema = z.object({
   source: z.enum(["paste", "url"]),
@@ -10,6 +11,12 @@ const requestSchema = z.object({
 });
 
 export async function POST(request: Request) {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+
   const parsed = requestSchema.safeParse(await request.json());
   if (!parsed.success) {
     return NextResponse.json({ error: "Invalid analysis request." }, { status: 400 });
