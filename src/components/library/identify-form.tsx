@@ -1,7 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { slugify } from "@/lib/domain/color";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
@@ -37,6 +38,12 @@ export function IdentifyForm({
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [adding, setAdding] = useState(false);
+  const [copied, setCopied] = useState<string | null>(null);
+  const copiedTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => () => {
+    if (copiedTimer.current) clearTimeout(copiedTimer.current);
+  }, []);
 
   async function requestIdentification(body: {
     hex: string;
@@ -82,6 +89,36 @@ export function IdentifyForm({
       setError(caught instanceof Error ? caught.message : "Could not add color to the library.");
     } finally {
       setAdding(false);
+    }
+  }
+
+  function chooseAlternative(name: string) {
+    setResult((current) => {
+      if (!current) return current;
+      const previous = current.decision.name;
+      const remaining = (current.decision.alternatives ?? []).filter(
+        (alternative) => alternative !== name,
+      );
+      return {
+        ...current,
+        decision: {
+          ...current.decision,
+          name,
+          slug: slugify(name),
+          alternatives: [previous, ...remaining],
+        },
+      };
+    });
+  }
+
+  async function copyValue(key: string, value: string) {
+    try {
+      await navigator.clipboard.writeText(value);
+      setCopied(key);
+      if (copiedTimer.current) clearTimeout(copiedTimer.current);
+      copiedTimer.current = setTimeout(() => setCopied(null), 1500);
+    } catch {
+      setError("Could not copy to the clipboard.");
     }
   }
 
@@ -135,14 +172,63 @@ export function IdentifyForm({
             ) : null}
             {result.decision.alternatives && result.decision.alternatives.length > 0 ? (
               <div className="space-y-1">
-                <p className="text-xs font-medium text-muted-foreground">Alternatives</p>
+                <p className="text-xs font-medium text-muted-foreground">
+                  Alternatives — click one to use it as the name
+                </p>
                 <div className="flex flex-wrap gap-1">
-                  {result.decision.alternatives.map((alternative) => (
-                    <Badge key={alternative} variant="secondary">{alternative}</Badge>
+                  {result.decision.alternatives.map((alternative, index) => (
+                    <button
+                      key={`${alternative}-${index}`}
+                      type="button"
+                      aria-label={`Use ${alternative} as the name`}
+                      onClick={() => chooseAlternative(alternative)}
+                      className="rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    >
+                      <Badge variant="secondary">{alternative}</Badge>
+                    </button>
                   ))}
                 </div>
               </div>
             ) : null}
+            <div className="flex flex-wrap gap-2">
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={() => void copyValue("name", result.decision.name)}
+              >
+                {copied === "name" ? "Copied" : "Copy Name"}
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={() => void copyValue("slug", result.decision.slug)}
+              >
+                {copied === "slug" ? "Copied" : "Copy Slug"}
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={() =>
+                  void copyValue(
+                    "json",
+                    JSON.stringify(
+                      {
+                        name: result.decision.name,
+                        slug: result.decision.slug,
+                        color: result.decision.hex.toLowerCase(),
+                      },
+                      null,
+                      2,
+                    ),
+                  )
+                }
+              >
+                {copied === "json" ? "Copied" : "Copy JSON"}
+              </Button>
+            </div>
             {result.persisted ? (
               <>
                 <p className="text-sm text-muted-foreground">Already in your library.</p>
