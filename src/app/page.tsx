@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { ArrowRight, Braces } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
+import { IdentifyForm } from "@/components/library/identify-form";
 
 const capabilities = [
   {
@@ -88,6 +89,17 @@ export default function Home() {
             </code>
           </pre>
         </div>
+      </section>
+
+      <section className="grid gap-10 border-t pt-12 lg:grid-cols-[minmax(0,0.6fr)_minmax(0,1fr)]">
+        <div className="space-y-3">
+          <h2 className="text-2xl font-semibold">Name a color instantly</h2>
+          <p className="text-sm text-muted-foreground">
+            Try any HEX value without an account. Identification is a preview; sign in only if you
+            want to keep the result in your library.
+          </p>
+        </div>
+        <IdentifyForm publicPreview />
       </section>
 
       <section className="grid gap-x-12 gap-y-6 border-t pt-8 sm:grid-cols-3">

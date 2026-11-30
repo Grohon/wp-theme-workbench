@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { slugify } from "@/lib/domain/color";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -28,9 +28,11 @@ type Identification = {
 export function IdentifyForm({
   initialHex = "",
   embedded = false,
+  publicPreview = false,
 }: {
   initialHex?: string;
   embedded?: boolean;
+  publicPreview?: boolean;
 }) {
   const [hex, setHex] = useState(initialHex);
   const [result, setResult] = useState<Identification | null>(null);
@@ -228,13 +230,31 @@ export function IdentifyForm({
                 {copied === "json" ? "Copied" : "Copy JSON"}
               </Button>
             </div>
-            {result.persisted ? (
+            {result.persisted && !publicPreview ? (
               <>
                 <p className="text-sm text-muted-foreground">Already in your library.</p>
                 <Link href={`/library/${encodeURIComponent(result.decision.hex)}`} className="text-sm underline">
                   View color record
                 </Link>
               </>
+            ) : result.persisted ? (
+              <div className="space-y-2 border-t pt-3">
+                <p className="text-sm text-muted-foreground">
+                  This color is already in the shared library.
+                </p>
+                <Link href="/login" className={buttonVariants({ size: "sm" })}>
+                  Sign in to view it
+                </Link>
+              </div>
+            ) : publicPreview ? (
+              <div className="space-y-2 border-t pt-3">
+                <p className="text-sm text-muted-foreground">
+                  Sign in to save this color to your library.
+                </p>
+                <Link href="/login" className={buttonVariants({ size: "sm" })}>
+                  Sign in to add
+                </Link>
+              </div>
             ) : (
               <div className="space-y-2 border-t pt-3">
                 <p className="text-sm text-muted-foreground">
