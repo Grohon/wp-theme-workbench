@@ -536,6 +536,7 @@ Reassessment should occur only after all P0 findings are remediated, regression-
 3. **Disposable security regressions** — **22/22 passed** on that fixture, covering: Viewer denied on save/soft-delete/move via RPC and direct table update; Editor save succeeds and creates a revision; concurrent saves with the same base revision produce one winner and one `40001`/409; pending invitee cannot self-promote and the accept RPC preserves the invited role; folder cycles, trashed-folder moves and unconfirmed private→shared moves are rejected; `anon` cannot execute the save RPC; `find_user_by_email` is denied to `authenticated` and allowed to `service_role`; non-admin cannot set admin status; deletion inventory is owner-scoped.
 4. **Linked project migration** — with explicit approval, the 7 new migrations were applied to the linked project via `supabase db push --remote --yes`. Read-only verification confirmed `color_observations.conflict`, `projects.color_count` and `profiles.deletion_pending_at` now exist.
 5. **Live flow verification** — a real sign-in to `POST /api/colors/identify` with `hex: "ccc"` returned **HTTP 200** and valid JSON (`#CCCCCC` → "Silver"), resolving the empty-body `response.json()` failure demonstrated after deployment.
+6. **SSRF verification** — a live dev-server matrix with a real session confirmed anonymous fetch is rejected before any network call, loopback IPv4/localhost are blocked, plain HTTP and URL credentials are rejected, an unsupported content type is rejected, and paste still works. One external redirect test could not be executed because the public redirect service refuses internal targets; that case is covered deterministically by a new mocked unit suite (`tests/unit/url-fetch.test.ts`) asserting that a redirect to a private address is revalidated and blocked before the second request. Total unit suite: **58/58**; typecheck, lint and build pass.
 
 ### M.2 Finding status after remediation
 
@@ -544,14 +545,14 @@ Reassessment should occur only after all P0 findings are remediated, regression-
 | AUD-001 | 8 user-scoped definer RPCs with lock order + CAS | Viewer denied, Editor allowed, concurrent CAS conflict | Hosted migrations applied | Remediated in code; PostgREST/JWT rerun outstanding |
 | AUD-002 | Accept RPC + role-immutability trigger | Self-promotion blocked, role preserved | Hosted migrations applied | Remediated in code |
 | AUD-003 | Two-phase deletion saga + inventory RPC | Inventory owner-scoped | Auth deletion path not exercised | Partially verified; real GoTrue compensation untested |
-| AUD-004 | Auth guards on all 5 URL routes; hardened fetch helper | n/a (HTTP layer) | Local HTTPS connector POC passed in planning | Remediated in code; deployed SSRF matrix outstanding |
+| AUD-004 | Auth guards on all 5 URL routes; hardened fetch helper | n/a (HTTP layer) | Live auth-before-fetch matrix passed | Remediated in code |
 | AUD-005/007/009 | Atomic `move_folder`, cycle trigger, unbounded `folder_role`, soft-delete policies | Cycle/trashed-folder/boundary rejections pass | Hosted migrations applied | Remediated in code; 60-level E2E outstanding |
 | AUD-006 | `effective_folder_role()` preview + confirmation gating | Enforcement side tested | Preview UI not E2E-tested | Partially verified |
 | AUD-008 | CAS in all save/import/restore RPCs | Concurrent-save test passes | Hosted migrations applied | Remediated in code |
 | AUD-010/011 | Primary-only abstention, conflict rows, stable reactivation | 50 unit tests pass | Multi-project dataset not exercised | Remediated in code; dataset verification outstanding |
 | AUD-012 | Real New Project / New Folder pages | Build passes | Browser E2E not run | Remediated in code |
 | AUD-013 | Same-origin `next` validation | n/a | Redirect E2E not run | Remediated in code |
-| AUD-014/015 | Validated-IP Undici connector, per-hop agents, manual redirects, bounded stream, content type | n/a | Local POC only; deployed runtime untested | Remediated in code; runtime verification outstanding |
+| AUD-014/015 | Validated-IP Undici connector, per-hop agents, manual redirects, bounded stream, content type | 8 mocked unit tests pass | Live matrix + local HTTPS connector POC pass | Remediated in code; deployed serverless runtime still untested |
 | AUD-016 | CI gated to isolated E2E project with env-driven credentials | n/a | Full fixture harness / E2E run not completed | Partially remediated |
 | AUD-017 | Materialized counters, paginated + memoized navigation, filtered folder-detail | Build passes | Performance measurement outstanding | Remediated in code |
 | AUD-018 | Admin status via definer RPC | Non-admin denial passes | Hosted migrations applied | Remediated in code |
@@ -565,6 +566,6 @@ Reassessment should occur only after all P0 findings are remediated, regression-
 Remaining verification work:
 1. PostgREST role-JWT regression suite against a disposable full Supabase stack.
 2. Browser E2E with the isolated CI fixture (seeded data, no hosted writes).
-3. Deployed-runtime SSRF matrix (private IP, DNS rebinding, redirects, IPv6 forms, body limit, content type).
+3. Deployed-serverless-runtime confirmation of the already-passing local SSRF matrix (DNS rebinding and IPv6 forms remain covered only by unit tests).
 4. Account-deletion saga against a real Auth instance, including failed-Auth compensation.
 5. Re-run the audit checklist against PRD v1.4 and update this verdict with the resulting evidence.
