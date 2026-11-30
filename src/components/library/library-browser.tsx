@@ -4,7 +4,6 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 
 type ColorRecord = {
@@ -13,7 +12,6 @@ type ColorRecord = {
   slug: string;
   naming_type: string;
   aliases: string[];
-  review_status: string;
 };
 
 type Decision = {
@@ -22,7 +20,6 @@ type Decision = {
   slug: string;
   naming_type: string;
   source: string;
-  review_status?: string;
 };
 
 const HEX_QUERY = /^#?[0-9a-f]{3}(?:[0-9a-f]{3})?$/i;
@@ -196,7 +193,6 @@ export function LibraryBrowser() {
                   </p>
                   <p className="text-xs text-muted-foreground">
                     Source: {currentSuggestion.source}
-                    {currentSuggestion.review_status === "provisional" ? " · Needs review" : ""}
                   </p>
                 </div>
               </div>
@@ -254,11 +250,6 @@ export function LibraryBrowser() {
               <div className="h-16 rounded-md border" style={{ backgroundColor: color.hex }} />
               <p className="mt-3 font-medium">{color.name}</p>
               <p className="font-mono text-xs text-muted-foreground">{color.hex}</p>
-              {color.review_status !== "approved" ? (
-                <div className="mt-2 flex flex-wrap gap-1">
-                  <Badge variant="secondary">{color.review_status}</Badge>
-                </div>
-              ) : null}
             </Link>
           ))}
         </div>

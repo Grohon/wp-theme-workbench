@@ -22,7 +22,7 @@ export default async function ColorDetailPage({
   const supabase = await createClient();
   const { data: color } = await supabase
     .from("canonical_colors")
-    .select("hex, name, slug, naming_type, aliases, source, algorithm_version, review_status, created_at")
+    .select("hex, name, slug, naming_type, aliases, source, algorithm_version, created_at")
     .eq("hex", normalized)
     .maybeSingle();
   if (!color) notFound();
@@ -43,7 +43,6 @@ export default async function ColorDetailPage({
             Explore similar colors
           </Link>
           <div className="flex flex-wrap gap-2">
-            <Badge variant="outline">{color.review_status}</Badge>
             {((color.aliases ?? []) as string[]).map((alias: string) => (
               <Badge key={alias} variant="secondary">{alias}</Badge>
             ))}

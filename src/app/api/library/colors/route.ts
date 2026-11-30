@@ -14,7 +14,7 @@ export async function GET(request: Request) {
 
   let builder = supabase
     .from("canonical_colors")
-    .select("hex, name, slug, naming_type, aliases, review_status")
+    .select("hex, name, slug, naming_type, aliases")
     .order("name", { ascending: true })
     .limit(200);
   if (type === "standard" || type === "descriptive") builder = builder.eq("naming_type", type);

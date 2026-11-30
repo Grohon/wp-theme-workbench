@@ -33,7 +33,7 @@ export async function POST(request: Request) {
   const service = createServiceClient();
   const { data: canonical } = await service
     .from("canonical_colors")
-    .select("hex, name, slug, naming_type, aliases, source, algorithm_version, review_status")
+    .select("hex, name, slug, naming_type, aliases, source, algorithm_version")
     .eq("hex", normalized.hex)
     .maybeSingle();
 
@@ -81,7 +81,6 @@ export async function POST(request: Request) {
         slug: result.decision.slug,
         naming_type: result.decision.namingType,
         source: result.decision.source,
-        review_status: result.decision.reviewRequired ? "provisional" : "approved",
         confidence: result.decision.confidence,
         alternatives: result.decision.alternatives,
         evidence: result.decision.evidence,
@@ -94,7 +93,7 @@ export async function POST(request: Request) {
   await ensureCanonical(normalized.hex);
   const { data: saved } = await service
     .from("canonical_colors")
-    .select("hex, name, slug, naming_type, aliases, source, algorithm_version, review_status")
+    .select("hex, name, slug, naming_type, aliases, source, algorithm_version")
     .eq("hex", normalized.hex)
     .maybeSingle();
 

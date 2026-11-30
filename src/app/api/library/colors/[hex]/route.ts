@@ -11,7 +11,7 @@ export async function GET(_request: Request, ctx: { params: Promise<{ hex: strin
   const { hex } = await ctx.params;
   const { data, error } = await supabase
     .from("canonical_colors")
-    .select("hex, name, slug, naming_type, aliases, source, algorithm_version, review_status, created_at, updated_at")
+    .select("hex, name, slug, naming_type, aliases, source, algorithm_version, created_at, updated_at")
     .eq("hex", hex.toUpperCase())
     .maybeSingle();
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });

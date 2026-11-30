@@ -15,7 +15,6 @@ type Decision = {
   slug: string;
   naming_type: string;
   source: string;
-  review_status?: string;
   confidence?: string;
   alternatives?: string[];
   evidence?: string;
