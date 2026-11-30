@@ -101,8 +101,10 @@ export async function requestPasswordReset(
 
   const supabase = await createClient();
   const origin = await getOrigin();
+  // Recovery links must pass through the OTP route so the recovery token is
+  // exchanged for a session cookie before the password form is shown.
   const { error } = await supabase.auth.resetPasswordForEmail(email, {
-    redirectTo: `${origin}/auth/reset-password`,
+    redirectTo: `${origin}/auth/confirm?next=${encodeURIComponent("/reset-password")}`,
   });
   if (error) return { error: error.message };
   return { message: "If that email exists, a reset link is on its way." };
