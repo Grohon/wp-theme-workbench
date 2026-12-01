@@ -165,6 +165,36 @@ export function ColorsTab({ document, update }: { document: ThemeDocument; updat
     setBulkName("");
   }
 
+  function addCustomColor() {
+    const normalized = normalizeHex(hex);
+    if (!normalized.ok) {
+      setError(normalized.message);
+      return;
+    }
+    if (!name.trim()) {
+      setError("Name is required.");
+      return;
+    }
+    if (
+      hexCounts.has(normalized.hex) &&
+      !window.confirm(`${normalized.hex} already exists in this palette. Add a duplicate entry anyway?`)
+    ) {
+      return;
+    }
+    setError(null);
+    writePalette([
+      ...entries,
+      {
+        name: name.trim(),
+        slug: slug.trim() || slugify(name.trim()),
+        color: normalized.hex,
+      },
+    ]);
+    setName("");
+    setSlug("");
+    setHex("");
+  }
+
   function removeSelected() {
     if (selected.length === 0) return;
     writePalette(paletteEntries(document).filter((_, index) => !selected.includes(index)));
@@ -223,13 +253,19 @@ export function ColorsTab({ document, update }: { document: ThemeDocument; updat
       {error ? <p className="text-sm text-destructive">{error}</p> : null}
 
       {selected.length > 0 ? (
-        <div className="flex flex-wrap items-end gap-2 rounded-lg border border-primary/40 bg-accent/40 p-3">
+        <form
+          className="flex flex-wrap items-end gap-2 rounded-lg border border-primary/40 bg-accent/40 p-3"
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (bulkName.trim()) renameSelected(false);
+          }}
+        >
           <p className="text-sm font-medium">{selected.length} selected</p>
           <div className="space-y-1">
             <Label htmlFor="bulk-name">Bulk name</Label>
             <Input id="bulk-name" value={bulkName} onChange={(event) => setBulkName(event.target.value)} className="h-8 w-40" />
           </div>
-          <Button type="button" size="sm" onClick={() => renameSelected(false)} disabled={!bulkName.trim()}>
+          <Button type="submit" size="sm" disabled={!bulkName.trim()}>
             Rename selected
           </Button>
           <Button type="button" size="sm" variant="outline" onClick={() => renameSelected(true)}>
@@ -238,7 +274,7 @@ export function ColorsTab({ document, update }: { document: ThemeDocument; updat
           <Button type="button" size="sm" variant="destructive" onClick={removeSelected}>
             Remove selected
           </Button>
-        </div>
+        </form>
       ) : null}
 
       <CardLikeList>
@@ -311,7 +347,13 @@ export function ColorsTab({ document, update }: { document: ThemeDocument; updat
 
       <div className="space-y-3 rounded-lg border p-4">
         <h2 className="font-medium">Add from Color Library</h2>
-        <div className="flex flex-wrap items-end gap-2">
+        <form
+          className="flex flex-wrap items-end gap-2"
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (libraryHex) addFromLibrary();
+          }}
+        >
           <div className="min-w-48 flex-1 space-y-2">
             <Label htmlFor="library-color">Canonical color</Label>
             <NativeSelect id="library-color" value={libraryHex} onChange={(event) => setLibraryHex(event.target.value)}>
@@ -321,13 +363,19 @@ export function ColorsTab({ document, update }: { document: ThemeDocument; updat
               ))}
             </NativeSelect>
           </div>
-          <Button type="button" onClick={addFromLibrary} disabled={!libraryHex}>Add to palette</Button>
-        </div>
+          <Button type="submit" disabled={!libraryHex}>Add to palette</Button>
+        </form>
       </div>
 
       <div className="space-y-3 rounded-lg border p-4">
         <h2 className="font-medium">Add custom project color</h2>
-        <div className="grid gap-3 sm:grid-cols-[1fr_1fr_1fr_auto]">
+        <form
+          className="grid gap-3 sm:grid-cols-[1fr_1fr_1fr_auto]"
+          onSubmit={(event) => {
+            event.preventDefault();
+            addCustomColor();
+          }}
+        >
           <div className="space-y-2">
             <Label htmlFor="new-color-name">Name</Label>
             <Input id="new-color-name" value={name} onChange={(event) => setName(event.target.value)} />
@@ -341,42 +389,9 @@ export function ColorsTab({ document, update }: { document: ThemeDocument; updat
             <Input id="new-color-hex" value={hex} onChange={(event) => setHex(event.target.value)} placeholder="#123456" />
           </div>
           <div className="flex items-end">
-            <Button
-              type="button"
-              onClick={() => {
-                const normalized = normalizeHex(hex);
-                if (!normalized.ok) {
-                  setError(normalized.message);
-                  return;
-                }
-                if (!name.trim()) {
-                  setError("Name is required.");
-                  return;
-                }
-                if (
-                  hexCounts.has(normalized.hex) &&
-                  !window.confirm(`${normalized.hex} already exists in this palette. Add a duplicate entry anyway?`)
-                ) {
-                  return;
-                }
-                setError(null);
-                writePalette([
-                  ...entries,
-                  {
-                    name: name.trim(),
-                    slug: slug.trim() || slugify(name.trim()),
-                    color: normalized.hex,
-                  },
-                ]);
-                setName("");
-                setSlug("");
-                setHex("");
-              }}
-            >
-              Add
-            </Button>
+            <Button type="submit">Add</Button>
           </div>
-        </div>
+        </form>
       </div>
 
       <div className="space-y-3 rounded-lg border p-4">

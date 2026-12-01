@@ -51,6 +51,13 @@ export function TypographySpecimen({ projects }: { projects: Array<{ id: string;
           <CardDescription>Preview the typography presets defined in a theme.</CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
+          <form
+            className="space-y-4"
+            onSubmit={(event) => {
+              event.preventDefault();
+              void load();
+            }}
+          >
           <div className="flex flex-wrap gap-2">
             {(["project", "paste", "url"] as Kind[]).map((value) => (
               <Button
@@ -109,9 +116,10 @@ export function TypographySpecimen({ projects }: { projects: Array<{ id: string;
             </div>
           ) : null}
 
-          <Button type="button" onClick={() => void load()} disabled={busy}>
+          <Button type="submit" disabled={busy}>
             {busy ? "Loading..." : "Preview typography"}
           </Button>
+          </form>
         </CardContent>
       </Card>
 

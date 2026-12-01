@@ -168,14 +168,20 @@ export function CompareForm({ projects }: { projects: Array<{ id: string; name: 
         : Boolean(target.content.trim());
 
   return (
-    <div className="mx-auto w-full max-w-6xl space-y-6">
+    <form
+      className="mx-auto w-full max-w-6xl space-y-6"
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (canCompare && targetReady) void compare();
+      }}
+    >
       <div className="grid gap-4 lg:grid-cols-2">
         <SourcePanel title="Base theme" value={base} projects={projects} onChange={setBase} />
         <SourcePanel title="Compare theme" value={target} projects={projects} onChange={setTarget} />
       </div>
 
       <div className="flex items-center gap-3">
-        <Button type="button" onClick={() => void compare()} disabled={busy || !canCompare || !targetReady}>
+        <Button type="submit" disabled={busy || !canCompare || !targetReady}>
           {busy ? "Comparing..." : "Compare themes"}
         </Button>
         {(canCompare && targetReady) || result ? null : (
@@ -232,6 +238,6 @@ export function CompareForm({ projects }: { projects: Array<{ id: string; name: 
           </div>
         </div>
       ) : null}
-    </div>
+    </form>
   );
 }

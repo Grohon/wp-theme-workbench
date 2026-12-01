@@ -122,6 +122,13 @@ export function ImportForm({
           <CardDescription>Upload, paste, or fetch a document. URL imports are snapshots.</CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
+          <form
+            className="space-y-4"
+            onSubmit={(event) => {
+              event.preventDefault();
+              void runPreview();
+            }}
+          >
           <div className="flex gap-2">
             <Button type="button" variant={source === "paste" ? "default" : "outline"} onClick={() => setSource("paste")}>
               Paste / file
@@ -207,13 +214,14 @@ export function ImportForm({
           </div>
 
           <div className="flex flex-wrap gap-2 pt-1">
-            <Button type="button" variant="outline" onClick={() => void runPreview()} disabled={busy}>
+            <Button type="submit" variant="outline" disabled={busy}>
               Preview changes
             </Button>
             <Button type="button" onClick={() => void commit()} disabled={busy || !preview}>
               Import
             </Button>
           </div>
+          </form>
         </CardContent>
       </Card>
 

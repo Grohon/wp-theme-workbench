@@ -55,6 +55,13 @@ export function AnalyzeForm() {
           <CardDescription>Inspect a document without creating a project.</CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
+          <form
+            className="space-y-4"
+            onSubmit={(event) => {
+              event.preventDefault();
+              void analyze();
+            }}
+          >
           <div className="flex gap-2">
             <Button type="button" variant={source === "paste" ? "default" : "outline"} onClick={() => setSource("paste")}>
               Paste
@@ -94,9 +101,10 @@ export function AnalyzeForm() {
               />
             </div>
           )}
-          <Button type="button" onClick={() => void analyze()} disabled={busy}>
+          <Button type="submit" disabled={busy}>
             {busy ? "Analyzing..." : "Analyze"}
           </Button>
+          </form>
         </CardContent>
       </Card>
 

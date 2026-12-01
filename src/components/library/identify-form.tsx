@@ -136,7 +136,13 @@ export function IdentifyForm({
           </CardHeader>
         )}
         <CardContent className="space-y-4">
-          <div className={embedded ? "flex flex-col gap-3 sm:flex-row sm:items-end" : "space-y-2"}>
+          <form
+            className={embedded ? "flex flex-col gap-3 sm:flex-row sm:items-end" : "space-y-2"}
+            onSubmit={(event) => {
+              event.preventDefault();
+              void identify();
+            }}
+          >
             <div className="flex-1 space-y-2">
               <Label htmlFor={embedded ? "dashboard-hex" : "hex"}>HEX value</Label>
               <Input
@@ -146,10 +152,10 @@ export function IdentifyForm({
                 placeholder="#123456"
               />
             </div>
-            <Button type="button" onClick={() => void identify()} disabled={busy}>
+            <Button type="submit" disabled={busy}>
               {busy ? "Identifying..." : "Identify"}
             </Button>
-          </div>
+          </form>
           {error ? <p className="text-sm text-destructive">{error}</p> : null}
         </CardContent>
       </Card>

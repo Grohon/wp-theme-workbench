@@ -61,6 +61,13 @@ export function ValidationPanel({ projects }: { projects: Array<{ id: string; na
           <CardDescription>Validate a saved project or a theme.json document.</CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
+          <form
+            className="space-y-4"
+            onSubmit={(event) => {
+              event.preventDefault();
+              void validate();
+            }}
+          >
           <div className="flex flex-wrap gap-2">
             {(["project", "paste", "url"] as Kind[]).map((value) => (
               <Button
@@ -121,9 +128,10 @@ export function ValidationPanel({ projects }: { projects: Array<{ id: string; na
             </div>
           ) : null}
 
-          <Button type="button" onClick={() => void validate()} disabled={busy}>
+          <Button type="submit" disabled={busy}>
             {busy ? "Validating..." : "Validate"}
           </Button>
+          </form>
         </CardContent>
       </Card>
 
