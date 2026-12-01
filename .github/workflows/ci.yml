@@ -27,22 +27,52 @@ jobs:
   e2e:
     # Requires a dedicated, disposable Supabase test project. Never point this
     # job at production or at a mutable shared demo database.
-    if: ${{ secrets.E2E_SUPABASE_URL != '' && secrets.E2E_EMAIL != '' }}
     runs-on: ubuntu-latest
     steps:
+      # `secrets` is not available in a job-level `if`, so probe the required
+      # secrets in a step and gate the rest of the job on its output.
+      - name: Check E2E configuration
+        id: e2e_config
+        env:
+          ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          DB_PASSWORD: ${{ secrets.E2E_SUPABASE_DB_PASSWORD }}
+          URL: ${{ secrets.E2E_SUPABASE_URL }}
+          ANON_KEY: ${{ secrets.E2E_SUPABASE_ANON_KEY }}
+          SERVICE_KEY: ${{ secrets.E2E_SUPABASE_SERVICE_ROLE_KEY }}
+          EMAIL: ${{ secrets.E2E_EMAIL }}
+          PASSWORD: ${{ secrets.E2E_PASSWORD }}
+        run: |
+          if [ -n "$ACCESS_TOKEN" ] && [ -n "$DB_PASSWORD" ] && \
+             [ -n "$URL" ] && [ -n "$ANON_KEY" ] && [ -n "$SERVICE_KEY" ] && \
+             [ -n "$EMAIL" ] && [ -n "$PASSWORD" ]; then
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: E2E skipped
+        if: steps.e2e_config.outputs.enabled != 'true'
+        run: echo "::notice::E2E secrets are not configured; skipping the isolated E2E job."
+
       - uses: actions/checkout@v4
+        if: steps.e2e_config.outputs.enabled == 'true'
       - uses: actions/setup-node@v4
+        if: steps.e2e_config.outputs.enabled == 'true'
         with:
           node-version: 24
           cache: npm
       - run: npm ci
+        if: steps.e2e_config.outputs.enabled == 'true'
       - run: npx playwright install --with-deps chromium
+        if: steps.e2e_config.outputs.enabled == 'true'
       - name: Apply migrations to isolated test project
+        if: steps.e2e_config.outputs.enabled == 'true'
         run: npx supabase db push --remote --yes
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
           SUPABASE_DB_PASSWORD: ${{ secrets.E2E_SUPABASE_DB_PASSWORD }}
       - run: npm run test:e2e
+        if: steps.e2e_config.outputs.enabled == 'true'
         env:
           NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.E2E_SUPABASE_URL }}
           NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.E2E_SUPABASE_ANON_KEY }}
