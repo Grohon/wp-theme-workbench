@@ -29,14 +29,14 @@ type ResolvedSource = {
   document: ThemeDocument;
 };
 
-async function resolveSource(source: z.infer<typeof sourceSchema>): Promise<ResolvedSource> {
+type SupabaseClient = Awaited<ReturnType<typeof createClient>>;
+
+async function resolveSource(
+  source: z.infer<typeof sourceSchema>,
+  supabase: SupabaseClient,
+): Promise<ResolvedSource> {
   if (source.kind === "project") {
     if (!source.projectId) throw new Error("Choose a project.");
-    const supabase = await createClient();
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
-    if (!user) throw new Error("Unauthorized");
     const { data, error } = await supabase
       .from("projects")
       .select("name, document")
@@ -79,8 +79,8 @@ export async function POST(request: Request) {
 
   try {
     const [base, target] = await Promise.all([
-      resolveSource(parsed.data.base),
-      resolveSource(parsed.data.target),
+      resolveSource(parsed.data.base, authClient),
+      resolveSource(parsed.data.target, authClient),
     ]);
     return NextResponse.json(compareThemes(base.name, base.document, target.name, target.document));
   } catch (error) {

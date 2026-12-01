@@ -37,6 +37,7 @@ export function LibraryBrowser() {
   const [suggestError, setSuggestError] = useState<{ query: string; message: string } | null>(null);
   const [adding, setAdding] = useState(false);
   const requestRef = useRef(0);
+  const suggestTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     if (colorCache) return;
@@ -75,33 +76,40 @@ export function LibraryBrowser() {
   useEffect(() => {
     if (!needsSuggestion) return;
     const requestId = ++requestRef.current;
+    const controller = new AbortController();
 
-    void (async () => {
-      try {
-        const response = await fetch("/api/colors/identify", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ hex: trimmedQuery, preview: true }),
-        });
-        const payload = (await response.json()) as { decision?: Decision; error?: string };
-        if (requestId !== requestRef.current) return;
-        if (!response.ok || !payload.decision) {
-          setSuggestError({ query: trimmedQuery, message: payload.error ?? "Could not suggest a name." });
-          return;
+    // Wait for a short pause before hitting the naming pipeline, then cancel
+    // the in-flight request if the query changes again.
+    suggestTimer.current = setTimeout(() => {
+      void (async () => {
+        try {
+          const response = await fetch("/api/colors/identify", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ hex: trimmedQuery, preview: true }),
+            signal: controller.signal,
+          });
+          const payload = (await response.json()) as { decision?: Decision; error?: string };
+          if (controller.signal.aborted || requestId !== requestRef.current) return;
+          if (!response.ok || !payload.decision) {
+            setSuggestError({ query: trimmedQuery, message: payload.error ?? "Could not suggest a name." });
+            return;
+          }
+          setSuggestError(null);
+          setSuggestion({ query: trimmedQuery, decision: payload.decision });
+        } catch {
+          if (!controller.signal.aborted && requestId === requestRef.current) {
+            setSuggestError({ query: trimmedQuery, message: "Could not suggest a name." });
+          }
+        } finally {
+          if (requestId === requestRef.current) setSuggestingQuery(null);
         }
-        setSuggestError(null);
-        setSuggestion({ query: trimmedQuery, decision: payload.decision });
-      } catch {
-        if (requestId === requestRef.current) {
-          setSuggestError({ query: trimmedQuery, message: "Could not suggest a name." });
-        }
-      } finally {
-        if (requestId === requestRef.current) setSuggestingQuery(null);
-      }
-    })();
+      })();
+    }, 250);
 
     return () => {
-      requestRef.current += 1;
+      if (suggestTimer.current) clearTimeout(suggestTimer.current);
+      controller.abort();
     };
   }, [needsSuggestion, trimmedQuery]);
 

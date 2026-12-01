@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import Link from "next/link";
 import { findSimilarColors, normalizeHex, type ColorCandidate } from "@/lib/domain/color";
 import { Button } from "@/components/ui/button";
@@ -17,8 +17,11 @@ export function SimilarityExplorer({
   colors: ColorCandidate[];
 }) {
   const [hex, setHex] = useState(initialHex || "#3B82F6");
-  const normalized = normalizeHex(hex);
-  const similar = normalized.ok ? findSimilarColors(hex, colors, 16) : null;
+  const normalized = useMemo(() => normalizeHex(hex), [hex]);
+  const similar = useMemo(
+    () => (normalized.ok ? findSimilarColors(hex, colors, 16) : null),
+    [hex, normalized.ok, colors],
+  );
 
   return (
     <div className="mx-auto w-full max-w-4xl space-y-5">

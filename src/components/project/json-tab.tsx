@@ -37,12 +37,14 @@ export function JsonTab({
   // Tracks the document produced by this editor so undo, redo, and revision
   // restore can resync the text without overwriting in-progress typing.
   const localDocumentRef = useRef<ThemeDocument | null>(null);
+  const parseTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const extensions = useMemo(
     () => [json(), search({ top: true }), keymap.of(searchKeymap), EditorView.lineWrapping],
     [],
   );
 
   useEffect(() => {
+    if (parseTimer.current) clearTimeout(parseTimer.current);
     if (localDocumentRef.current === themeDocument) {
       localDocumentRef.current = null;
       return;
@@ -51,19 +53,32 @@ export function JsonTab({
     setError(null);
   }, [themeDocument]);
 
+  useEffect(
+    () => () => {
+      if (parseTimer.current) clearTimeout(parseTimer.current);
+    },
+    [],
+  );
+
   function onTextChange(value: string) {
     setText(value);
-    const parsed = parseThemeJson(value);
-    if (parsed.ok) {
-      setError(null);
-      localDocumentRef.current = parsed.document;
-      update(() => parsed.document);
-    } else {
-      setError(`${parsed.error.message} (line ${parsed.error.line}, column ${parsed.error.column})`);
-    }
+    setError(null);
+    if (parseTimer.current) clearTimeout(parseTimer.current);
+    // Parse off the keystroke path; valid edits still apply immediately after
+    // a short pause, while undo/redo and error reporting keep working.
+    parseTimer.current = setTimeout(() => {
+      const parsed = parseThemeJson(value);
+      if (parsed.ok) {
+        localDocumentRef.current = parsed.document;
+        update(() => parsed.document);
+      } else {
+        setError(`${parsed.error.message} (line ${parsed.error.line}, column ${parsed.error.column})`);
+      }
+    }, 200);
   }
 
   function format() {
+    if (parseTimer.current) clearTimeout(parseTimer.current);
     const parsed = parseThemeJson(text);
     if (!parsed.ok) {
       setError(`Cannot format: ${parsed.error.message}`);
@@ -102,6 +117,17 @@ export function JsonTab({
         <CodeMirror
           value={text}
           onChange={onTextChange}
+          onBlur={() => {
+            if (parseTimer.current) {
+              clearTimeout(parseTimer.current);
+              parseTimer.current = null;
+              const parsed = parseThemeJson(text);
+              if (parsed.ok) {
+                localDocumentRef.current = parsed.document;
+                update(() => parsed.document);
+              }
+            }
+          }}
           extensions={extensions}
           theme={githubDark}
           height="60vh"

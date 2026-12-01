@@ -63,11 +63,14 @@ export function ColorsTab({ document, update }: { document: ThemeDocument; updat
   const [libraryHex, setLibraryHex] = useState("");
 
   const entries = useMemo(() => paletteEntries(document), [document]);
-  const hexCounts = new Map<string, number>();
-  for (const entry of entries) {
-    const normalized = normalizeHex(entry.color);
-    if (normalized.ok) hexCounts.set(normalized.hex, (hexCounts.get(normalized.hex) ?? 0) + 1);
-  }
+  const hexCounts = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const entry of entries) {
+      const normalized = normalizeHex(entry.color);
+      if (normalized.ok) counts.set(normalized.hex, (counts.get(normalized.hex) ?? 0) + 1);
+    }
+    return counts;
+  }, [entries]);
 
   const uniqueHexes = useMemo(() => {
     const values = new Set<string>();
@@ -90,22 +93,29 @@ export function ColorsTab({ document, update }: { document: ThemeDocument; updat
   }, []);
 
   useEffect(() => {
+    if (uniqueHexes.length === 0) return;
     const controller = new AbortController();
     void (async () => {
       try {
-        const pairs = await Promise.all(
-          uniqueHexes.map(async (value) => {
-            const response = await fetch(
-              `/api/colors/suggest?hex=${encodeURIComponent(value)}`,
-              { signal: controller.signal },
-            );
-            if (!response.ok) return null;
-            const payload = (await response.json()) as { decision?: Suggestion };
-            return payload.decision ? ([value, payload.decision] as const) : null;
-          }),
-        );
+        // One request serves the whole palette instead of one per HEX.
+        const response = await fetch("/api/colors/suggest/batch", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ hexes: uniqueHexes }),
+          signal: controller.signal,
+        });
+        if (!response.ok) return;
+        const payload = (await response.json()) as {
+          suggestions?: Array<{ hex: string; decision: Suggestion }>;
+        };
         if (!controller.signal.aborted) {
-          setSuggestions(Object.fromEntries(pairs.filter((pair): pair is readonly [string, Suggestion] => Boolean(pair))));
+          setSuggestions(
+            Object.fromEntries(
+              (payload.suggestions ?? [])
+                .filter((item) => Boolean(item.decision))
+                .map((item) => [item.hex, item.decision] as const),
+            ),
+          );
         }
       } catch {
         // Aborted requests are expected when the palette changes or the tab unmounts.

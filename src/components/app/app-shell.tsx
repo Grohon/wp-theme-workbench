@@ -170,10 +170,17 @@ function NavLink({
   count?: number;
   onNavigate?: () => void;
 }) {
+  // Prefetch only after intent. With Partial Prefetching, `false` skips the
+  // App Shell request and `true` resolves the destination before navigation.
+  const [intent, setIntent] = useState(false);
+
   return (
     <Link
       href={href}
       title={collapsed ? label : undefined}
+      prefetch={intent ? true : false}
+      onMouseEnter={() => setIntent(true)}
+      onFocus={() => setIntent(true)}
       className={cn(
         buttonVariants({ variant: active ? "secondary" : "ghost" }),
         "h-7 w-full justify-start",
@@ -570,7 +577,7 @@ export function AppShell({
     return items;
   }, [user.isAdmin]);
 
-  const commandEntries = useMemo(() => {
+  const commandCatalog = useMemo(() => {
     const entries = allItems.map((item) => ({ href: item.href, label: item.label }));
     for (const folder of [
       ...flattenFolderTree(navigation.workspaceFolders),
@@ -586,10 +593,16 @@ export function AppShell({
     ]) {
       entries.push({ href: `/projects/${project.id}`, label: project.name });
     }
+    return entries;
+  }, [allItems, navigation]);
+
+  const commandEntries = useMemo(() => {
     const normalized = query.trim().toLowerCase();
-    if (!normalized) return entries.slice(0, 20);
-    return entries.filter((entry) => entry.label.toLowerCase().includes(normalized)).slice(0, 20);
-  }, [allItems, navigation, query]);
+    if (!normalized) return commandCatalog.slice(0, 20);
+    return commandCatalog
+      .filter((entry) => entry.label.toLowerCase().includes(normalized))
+      .slice(0, 20);
+  }, [commandCatalog, query]);
 
   const currentLabel = useMemo(() => {
     const match = allItems

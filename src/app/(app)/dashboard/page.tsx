@@ -132,9 +132,9 @@ export default async function DashboardPage() {
               Name any HEX value without creating a project. Identification is a preview.
             </p>
           </div>
-          <Link href="/library/identify" className="text-sm font-medium text-primary underline underline-offset-4">
+          <PendingLink href="/library/identify" className="text-sm font-medium text-primary underline underline-offset-4">
             Open full tool
-          </Link>
+          </PendingLink>
         </header>
         <IdentifyForm embedded />
       </section>

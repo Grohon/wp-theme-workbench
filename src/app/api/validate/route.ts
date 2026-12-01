@@ -25,11 +25,6 @@ export async function POST(request: Request) {
     const source = parsed.data;
     if (source.kind === "project") {
       if (!source.projectId) throw new Error("Choose a project.");
-      const supabase = await createClient();
-      const {
-        data: { user },
-      } = await supabase.auth.getUser();
-      if (!user) throw new Error("Unauthorized");
       const { data, error } = await supabase
         .from("projects")
         .select("document")

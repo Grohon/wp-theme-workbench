@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import Link, { useLinkStatus } from "next/link";
 import { cn } from "@/lib/utils";
 
@@ -22,8 +23,15 @@ export function PendingLink({
   className,
   ...props
 }: React.ComponentProps<typeof Link>) {
+  const [intent, setIntent] = useState(false);
   return (
-    <Link {...props} className={cn("inline-flex items-center gap-1.5", className)}>
+    <Link
+      {...props}
+      prefetch={intent ? true : false}
+      onMouseEnter={() => setIntent(true)}
+      onFocus={() => setIntent(true)}
+      className={cn("inline-flex items-center gap-1.5", className)}
+    >
       {children}
       <PendingHint />
     </Link>

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import {
   analyzeThemeJson,
   getPath,
@@ -35,7 +35,7 @@ export function SettingsTab({
   document: ThemeDocument;
   update: UpdateFn;
 }) {
-  const analysis = analyzeThemeJson(document);
+  const analysis = useMemo(() => analyzeThemeJson(document), [document]);
   const [familyName, setFamilyName] = useState("");
   const [familyStack, setFamilyStack] = useState("");
   const [sizeName, setSizeName] = useState("");

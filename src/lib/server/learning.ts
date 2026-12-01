@@ -296,12 +296,32 @@ function buildDesiredObservations(observations: ColorObservation[]): DesiredObse
   return desired;
 }
 
+/** Runs async work with a small concurrency cap to avoid both serial RTTs and connection bursts. */
+async function mapLimited<T, R>(
+  items: T[],
+  limit: number,
+  worker: (item: T) => Promise<R>,
+): Promise<R[]> {
+  const results = new Array<R>(items.length);
+  let cursor = 0;
+  const runners = Array.from({ length: Math.min(limit, items.length) }, async () => {
+    while (cursor < items.length) {
+      const index = cursor++;
+      results[index] = await worker(items[index]);
+    }
+  });
+  await Promise.all(runners);
+  return results;
+}
+
 export async function syncProjectObservations(
   projectId: string,
   document: ThemeDocument,
 ): Promise<void> {
   const desired = buildDesiredObservations(extractColorObservations(document));
 
+  // Canonical creation stays serial: each call allocates a unique slug from the
+  // current canonical set, so parallel creation could collide on `slug`.
   for (const hex of new Set(desired.map((item) => item.hex))) {
     await ensureCanonical(hex);
   }
@@ -341,6 +361,7 @@ export async function syncProjectObservations(
 
   const now = new Date().toISOString();
   const desiredKeys = new Set<string>();
+  const writes: Array<{ id?: string; payload: Record<string, unknown> }> = [];
 
   for (const observation of desired) {
     const key = observationKey(observation);
@@ -365,39 +386,41 @@ export async function syncProjectObservations(
       observed_at: now,
       last_updated_at: now,
     };
-
-    if (current) {
-      const { error } = await service
-        .from("color_observations")
-        .update(payload)
-        .eq("id", current.id);
-      if (error) throw new Error(error.message);
-    } else {
-      const { error } = await service.from("color_observations").insert({
-        ...payload,
-        first_observed_at: now,
-      });
-      if (error) throw new Error(error.message);
-    }
+    writes.push(current ? { id: current.id, payload } : { payload: { ...payload, first_observed_at: now } });
   }
 
-  for (const row of existing) {
-    if (!row.active) continue;
-    const key = observationKey({
-      hex: row.hex,
-      isPrimary: row.is_primary,
-      sourceKind: row.source_kind,
-      sourcePath: row.source_path,
-      name: row.name,
-      isEvidence: !row.is_primary && row.source_kind === "palette" && row.name !== null,
-    });
-    if (desiredKeys.has(key)) continue;
+  // All desired rows are unique by observation key, so bounded-parallel writes
+  // preserve the same identity and unique-index behavior as the serial loop.
+  await mapLimited(writes, 6, async ({ id, payload }) => {
+    const query = id
+      ? service.from("color_observations").update(payload).eq("id", id)
+      : service.from("color_observations").insert(payload);
+    const { error } = await query;
+    if (error) throw new Error(error.message);
+  });
+
+  const staleIds = existing
+    .filter((row) => {
+      if (!row.active) return false;
+      const key = observationKey({
+        hex: row.hex,
+        isPrimary: row.is_primary,
+        sourceKind: row.source_kind,
+        sourcePath: row.source_path,
+        name: row.name,
+        isEvidence: !row.is_primary && row.source_kind === "palette" && row.name !== null,
+      });
+      return !desiredKeys.has(key);
+    })
+    .map((row) => row.id);
+
+  await mapLimited(staleIds, 6, async (id) => {
     const { error } = await service
       .from("color_observations")
       .update({ active: false, last_updated_at: now })
-      .eq("id", row.id);
+      .eq("id", id);
     if (error) throw new Error(error.message);
-  }
+  });
 }
 
 /** Soft-delete path: observations are deactivated, never hard deleted. */
