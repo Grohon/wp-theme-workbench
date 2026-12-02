@@ -139,14 +139,27 @@ export function TypographySpecimen({ projects }: { projects: Array<{ id: string;
               <CardTitle>Font families</CardTitle>
             </CardHeader>
             <CardContent className="space-y-3">
+              {spec.fontFamilies.length > 0 ? (
+                <div className="hidden gap-3 border-b pb-2 text-xs font-medium text-muted-foreground sm:grid sm:grid-cols-[10rem_10rem_minmax(0,1fr)]">
+                  <span>Name</span>
+                  <span>Slug</span>
+                  <span>Font family</span>
+                </div>
+              ) : null}
               {spec.fontFamilies.map((family, index) => (
                 <div key={index} className="rounded-md border p-4">
                   <p className="text-3xl" style={{ fontFamily: family.fontFamily || undefined }}>
                     Ag - The quick brown fox
                   </p>
-                  <p className="mt-2 text-xs text-muted-foreground">
-                    {family.name || "Unnamed"} | <span className="font-mono">{family.fontFamily || "no stack"}</span>
-                  </p>
+                  <div className="mt-3 grid gap-1 text-xs sm:grid-cols-[10rem_10rem_minmax(0,1fr)] sm:gap-3">
+                    <span className="font-medium">{family.name || "Unnamed"}</span>
+                    <span className="font-mono text-muted-foreground">
+                      {family.slugs.length > 0 ? family.slugs.join(", ") : "—"}
+                    </span>
+                    <span className="min-w-0 truncate font-mono text-muted-foreground">
+                      {family.fontFamily || "no stack"}
+                    </span>
+                  </div>
                 </div>
               ))}
               {spec.fontFamilies.length === 0 ? <p className="text-sm text-muted-foreground">No font families defined.</p> : null}

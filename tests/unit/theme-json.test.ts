@@ -4,6 +4,7 @@ import {
   analyzeThemeJson,
   extractTypography,
   exportPalette,
+  groupFontFamilies,
   previewTheme,
   getPath,
   mergeThemeJson,
@@ -180,6 +181,78 @@ describe("extractTypography", () => {
     expect(spec.fontFamilies).toHaveLength(1);
     expect(spec.fontSizes).toHaveLength(1);
     expect(spec.fontFamilies[0].fontFamily).toContain("system-ui");
+  });
+});
+
+describe("groupFontFamilies", () => {
+  const aliases: JsonValue[] = [
+    { fontFamily: "Lato, helvetica neue, helvetica, sans-serif", name: "Lato", slug: "lato" },
+    {
+      fontFamily: "Crimson Pro, georgia, times new roman, serif",
+      name: "Crimson Pro",
+      slug: "crimson-pro",
+    },
+    {
+      _comment: "Setting Default font",
+      fontFamily: "Lato, helvetica neue, helvetica, sans-serif",
+      slug: "sans",
+    },
+    {
+      _comment: "Setting Default Serif font",
+      fontFamily: "Crimson Pro, georgia, times new roman, serif",
+      slug: "serif",
+    },
+  ];
+
+  it("collapses nameless aliases onto the family with the same stack", () => {
+    const groups = groupFontFamilies(aliases);
+    expect(groups).toHaveLength(2);
+    expect(groups[0]).toMatchObject({
+      name: "Lato",
+      slugs: ["lato", "sans"],
+      indexes: [0, 2],
+    });
+    expect(groups[1]).toMatchObject({
+      name: "Crimson Pro",
+      slugs: ["crimson-pro", "serif"],
+      indexes: [1, 3],
+    });
+  });
+
+  it("matches a nameless entry even when it precedes the named one", () => {
+    const groups = groupFontFamilies([
+      { fontFamily: "Georgia, serif", slug: "serif" },
+      { fontFamily: "Georgia, serif", name: "Georgia", slug: "georgia" },
+    ]);
+    expect(groups).toHaveLength(1);
+    expect(groups[0].name).toBe("Georgia");
+    expect(groups[0].slugs).toEqual(["georgia", "serif"]);
+    expect(groups[0].indexes).toEqual([1, 0]);
+  });
+
+  it("keeps a nameless entry with no named counterpart as its own row", () => {
+    const groups = groupFontFamilies([{ fontFamily: "Menlo, monospace", slug: "mono" }]);
+    expect(groups).toHaveLength(1);
+    expect(groups[0].name).toBe("");
+    expect(groups[0].slugs).toEqual(["mono"]);
+  });
+
+  it("matches stacks regardless of case and spacing", () => {
+    const groups = groupFontFamilies([
+      { fontFamily: "Lato,  Helvetica, sans-serif", name: "Lato", slug: "lato" },
+      { fontFamily: "lato, helvetica, SANS-SERIF", slug: "sans" },
+    ]);
+    expect(groups).toHaveLength(1);
+    expect(groups[0].slugs).toEqual(["lato", "sans"]);
+  });
+
+  it("surfaces every alias slug through the typography spec", () => {
+    const spec = extractTypography({
+      settings: { typography: { fontFamilies: aliases } },
+    } as ThemeDocument);
+    expect(spec.fontFamilies).toHaveLength(2);
+    expect(spec.fontFamilies[0].slugs).toEqual(["lato", "sans"]);
+    expect(spec.fontFamilies[0].slug).toBe("lato");
   });
 });
 
