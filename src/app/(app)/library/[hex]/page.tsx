@@ -1,22 +1,59 @@
 import type { Metadata } from "next";
-import { IdentifyForm } from "@/components/library/identify-form";
+import Link from "next/link";
+import { cacheLife } from "next/cache";
+import { notFound } from "next/navigation";
+import { requireUser } from "@/lib/auth";
+import { createClient } from "@/lib/supabase/server";
+import { Badge } from "@/components/ui/badge";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 
-export const metadata: Metadata = { title: "Identify a color" };
-export default async function IdentifyPage({
-  searchParams,
+export const metadata: Metadata = { title: "Color detail" };
+
+async function getCanonicalColor(hex: string) {
+  "use cache: private";
+  cacheLife({ stale: 300 });
+  await requireUser();
+  const supabase = await createClient();
+  const { data } = await supabase
+    .from("canonical_colors")
+    .select("hex, name, slug, naming_type, aliases, source, algorithm_version, created_at")
+    .eq("hex", hex)
+    .maybeSingle();
+  if (!data) notFound();
+  return data;
+}
+
+export default async function ColorDetailPage({
+  params,
 }: {
-  searchParams: Promise<{ hex?: string }>;
+  params: Promise<{ hex: string }>;
 }) {
-  const { hex } = await searchParams;
+  const { hex } = await params;
+  const normalized = decodeURIComponent(hex).toUpperCase();
+  const color = await getCanonicalColor(normalized);
+
   return (
-    <div className="mx-auto w-full max-w-2xl space-y-6">
-      <header>
-        <h1>Identify a color</h1>
-        <p className="text-muted-foreground">
-          Name a HEX value from canonical records, project evidence, or the standard dictionary.
-        </p>
-      </header>
-      <IdentifyForm initialHex={hex ?? ""} />
+    <div className="mx-auto w-full max-w-2xl">
+      <Card>
+        <CardHeader>
+          <CardTitle>{color.name}</CardTitle>
+          <CardDescription>{color.hex}</CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div className="h-40 rounded-lg border" style={{ backgroundColor: color.hex }} />
+          <p className="text-sm">Slug: <span className="font-mono">{color.slug}</span></p>
+          <p className="text-sm">Source: {color.source ?? "unknown"}</p>
+          <p className="text-sm">Algorithm version: {color.algorithm_version}</p>
+          <Link href={`/similar?hex=${encodeURIComponent(color.hex)}`} className="inline-block text-sm underline">
+            Explore similar colors
+          </Link>
+          <div className="flex flex-wrap gap-2">
+            {((color.aliases ?? []) as string[]).map((alias: string) => (
+              <Badge key={alias} variant="secondary">{alias}</Badge>
+            ))}
+          </div>
+        </CardContent>
+      </Card>
     </div>
   );
 }

@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { requireUser } from "@/lib/auth";
 import type { ThemeDocument } from "@/lib/domain/theme-json";
 import { logActivity } from "@/lib/server/activity";
-import { removeProjectObservations, syncProjectObservations } from "@/lib/server/learning";
+import { syncProjectObservations } from "@/lib/server/learning";
 import { createClient } from "@/lib/supabase/server";
 
 function field(formData: FormData, name: string): string {
@@ -91,12 +91,14 @@ export async function deleteProject(formData: FormData): Promise<void> {
   if (!projectId) throw new Error("Project is required.");
   const user = await requireUser();
   const supabase = await createClient();
-  const { error } = await supabase
-    .from("projects")
-    .update({ deleted_at: new Date().toISOString(), updated_by: user.id })
-    .eq("id", projectId);
-  if (error) throw new Error(error.message);
-  await removeProjectObservations(projectId);
+
+  // Transaction boundary: the RPC locks the project, checks write permission for
+  // the creator or the owning folder, records deleted_by, and deactivates the
+  // observations atomically. A direct UPDATE cannot do that: RLS silently drops
+  // rows it rejects, so the action used to report success while nothing changed.
+  const { error } = await supabase.rpc("soft_delete_project", { p_project_id: projectId });
+  if (error) throw rpcError(error);
+
   await logActivity({
     actorId: user.id,
     projectId,

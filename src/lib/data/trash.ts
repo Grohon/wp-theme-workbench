@@ -58,7 +58,10 @@ export async function getTrashData() {
   let projectQuery = service
     .from("projects")
     .select("id, name, deleted_at, folder_id")
-    .not("deleted_at", "is", null);
+    .not("deleted_at", "is", null)
+    // A project trashed together with its folder comes back with that folder;
+    // restoring it on its own is rejected while the folder sits in the trash.
+    .is("deleted_folder_id", null);
   if (ownedFolderIds.length > 0) {
     projectQuery = projectQuery.or(
       `creator_id.eq.${user.id},folder_id.in.(${ownedFolderIds.join(",")})`,

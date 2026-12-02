@@ -149,36 +149,51 @@ export async function deleteFolder(formData: FormData): Promise<void> {
   if (!target) throw new Error("Folder not found or already in the trash.");
   const subtree = await subtreeFolderIds(folderId);
 
-  const { data: projectRows } = await service
+  const { data: projectRows, error: projectError } = await service
     .from("projects")
-    .select("id")
+    .select("id, deleted_at")
     .in("folder_id", subtree);
-  const projectIds = (projectRows ?? []).map((row) => row.id);
+  if (projectError) throw new Error(projectError.message);
+  // Projects already in the trash keep their own deleted_at; they only need to
+  // be reparented so they stay restorable once the folder is gone.
+  const activeProjectIds = (projectRows ?? [])
+    .filter((row) => row.deleted_at === null)
+    .map((row) => row.id);
 
   const deletedAt = new Date().toISOString();
   if (moveProjects) {
+    // Reparent every project in the subtree, trashed or not: a project left
+    // inside a trashed folder can never be restored on its own.
     const { error } = await service
       .from("projects")
       .update({ folder_id: null })
-      .in("folder_id", subtree)
-      .is("deleted_at", null);
+      .in("folder_id", subtree);
     if (error) throw new Error(error.message);
   } else {
-    for (const id of projectIds) await removeProjectObservations(id);
-    const { error } = await service
-      .from("projects")
-      .update({ deleted_at: deletedAt, deleted_by: user.id, deleted_folder_id: folderId })
-      .in("id", projectIds)
-      .is("deleted_at", null);
-    if (error) throw new Error(error.message);
+    for (const id of activeProjectIds) await removeProjectObservations(id);
+    if (activeProjectIds.length > 0) {
+      const { error } = await service
+        .from("projects")
+        .update({ deleted_at: deletedAt, deleted_by: user.id, deleted_folder_id: folderId })
+        .in("id", activeProjectIds)
+        .is("deleted_at", null);
+      if (error) throw new Error(error.message);
+    }
   }
 
-  const { error } = await service
+  const { data: trashedFolders, error } = await service
     .from("folders")
     .update({ deleted_at: deletedAt, deleted_by: user.id })
     .in("id", subtree)
-    .is("deleted_at", null);
+    .is("deleted_at", null)
+    .select("id");
   if (error) throw new Error(error.message);
+  // The owner check above ran outside this update; a concurrent delete or move
+  // could otherwise leave the folder silently untouched.
+  if (!(trashedFolders ?? []).some((folder) => folder.id === folderId)) {
+    throw new Error("The folder changed while it was being deleted. Reload and try again.");
+  }
+
   await logActivity({
     actorId: user.id,
     eventType: "folder_deleted",
