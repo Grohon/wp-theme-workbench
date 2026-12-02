@@ -281,7 +281,7 @@ export function ColorsTab({ document, update }: { document: ThemeDocument; updat
           const suggestion = value ? suggestions[value] : undefined;
           const duplicate = normalized.ok && (hexCounts.get(normalized.hex) ?? 0) > 1;
           return (
-            <div key={index} className="grid gap-3 rounded-lg border p-3 sm:grid-cols-[32px_40px_1fr_1fr_140px_auto] sm:items-center">
+            <div key={index} className="grid gap-3 rounded-lg border p-3 sm:grid-cols-[32px_40px_1fr_1fr_140px_168px] sm:items-center">
               <input
                 type="checkbox"
                 aria-label={`Select color ${index + 1}`}
@@ -324,7 +324,7 @@ export function ColorsTab({ document, update }: { document: ThemeDocument; updat
                 value={entry.color}
                 onChange={(event) => patch(index, "color", event.target.value)}
               />
-              <div className="flex items-center gap-2">
+              <div className="flex items-center justify-end gap-2">
                 {duplicate ? <Badge variant="destructive">Duplicate</Badge> : null}
                 <Button
                   type="button"
