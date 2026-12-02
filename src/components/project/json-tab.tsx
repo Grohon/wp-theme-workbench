@@ -38,6 +38,7 @@ export function JsonTab({
   // restore can resync the text without overwriting in-progress typing.
   const localDocumentRef = useRef<ThemeDocument | null>(null);
   const parseTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
   const extensions = useMemo(
     () => [json(), search({ top: true }), keymap.of(searchKeymap), EditorView.lineWrapping],
     [],
@@ -90,6 +91,36 @@ export function JsonTab({
     setError(null);
   }
 
+  async function importFile(file: File) {
+    // A pending parse would otherwise apply the previous editor contents after
+    // the imported document has already replaced them.
+    if (parseTimer.current) {
+      clearTimeout(parseTimer.current);
+      parseTimer.current = null;
+    }
+
+    let raw: string;
+    try {
+      raw = await file.text();
+    } catch {
+      setError(`Cannot read ${file.name}.`);
+      return;
+    }
+
+    const parsed = parseThemeJson(raw);
+    if (!parsed.ok) {
+      setError(
+        `Cannot import ${file.name}: ${parsed.error.message} (line ${parsed.error.line}, column ${parsed.error.column})`,
+      );
+      return;
+    }
+
+    setText(JSON.stringify(parsed.document, null, 2));
+    localDocumentRef.current = parsed.document;
+    setError(null);
+    update(() => parsed.document);
+  }
+
   function download() {
     const blob = new Blob([text], { type: "application/json" });
     const url = URL.createObjectURL(blob);
@@ -103,6 +134,21 @@ export function JsonTab({
   return (
     <div className="mx-auto w-full max-w-4xl space-y-3">
       <div className="flex flex-wrap gap-2">
+        <Button type="button" variant="outline" size="sm" onClick={() => fileInputRef.current?.click()}>
+          Import
+        </Button>
+        <input
+          ref={fileInputRef}
+          type="file"
+          accept=".json,application/json"
+          className="hidden"
+          onChange={(event) => {
+            const file = event.target.files?.[0];
+            // Reset so choosing the same file again still fires a change event.
+            event.target.value = "";
+            if (file) void importFile(file);
+          }}
+        />
         <Button type="button" variant="outline" size="sm" onClick={format}>Format</Button>
         <Button type="button" variant="outline" size="sm" onClick={() => void navigator.clipboard.writeText(text)}>
           Copy
@@ -136,6 +182,7 @@ export function JsonTab({
       </div>
       <p className="text-xs text-muted-foreground">
         Valid JSON is applied to the shared document immediately. Unknown properties are preserved.
+        Importing a file replaces the document and can be undone.
       </p>
     </div>
   );
