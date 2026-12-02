@@ -7,8 +7,6 @@ import type { SidebarFolder } from "@/lib/data/navigation";
 import { Badge } from "@/components/ui/badge";
 
 export const metadata: Metadata = { title: "Shared with me" };
-export const instant = false;
-
 function SharedTree({
   folders,
   membersByFolder,

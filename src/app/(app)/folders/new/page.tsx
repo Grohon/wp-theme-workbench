@@ -9,8 +9,6 @@ import { NativeSelect } from "@/components/ui/select-native";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 
 export const metadata: Metadata = { title: "Create folder" };
-export const instant = false;
-
 export default async function NewFolderPage() {
   const data = await getFoldersData();
   const parents = [

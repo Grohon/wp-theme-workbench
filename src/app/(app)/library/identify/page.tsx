@@ -2,8 +2,6 @@ import type { Metadata } from "next";
 import { IdentifyForm } from "@/components/library/identify-form";
 
 export const metadata: Metadata = { title: "Identify a color" };
-export const instant = false;
-
 export default async function IdentifyPage({
   searchParams,
 }: {

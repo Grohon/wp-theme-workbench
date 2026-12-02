@@ -16,8 +16,6 @@ import {
 } from "@/components/ui/card";
 
 export const metadata: Metadata = { title: "Dashboard" };
-export const instant = false;
-
 const quickActions = [
   { href: "/projects/new", label: "New project", icon: Plus },
   { href: "/folders/new", label: "Create folder", icon: FolderPlus },

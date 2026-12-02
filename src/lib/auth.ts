@@ -1,12 +1,20 @@
 import "server-only";
 import { cache } from "react";
+import { cacheLife } from "next/cache";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import type { AppUser } from "@/lib/user";
 
 export { userDisplayName } from "@/lib/user";
 
-export const getCurrentUser = cache(async (): Promise<AppUser | null> => {
+/**
+ * Private cache keeps the session read in the browser only. A five-minute
+ * stale window lets the authenticated App Shell be prefetched per session.
+ */
+async function getCachedCurrentUser(): Promise<AppUser | null> {
+  "use cache: private";
+  cacheLife({ stale: 300 });
+
   const supabase = await createClient();
   let user: Awaited<ReturnType<typeof supabase.auth.getUser>>["data"]["user"] = null;
   try {
@@ -33,7 +41,9 @@ export const getCurrentUser = cache(async (): Promise<AppUser | null> => {
     isAdmin: profile?.is_admin ?? false,
     lastLoginAt: profile?.last_login_at ?? user.last_sign_in_at ?? null,
   };
-});
+}
+
+export const getCurrentUser = cache(getCachedCurrentUser);
 
 export async function requireUser(): Promise<AppUser> {
   const user = await getCurrentUser();

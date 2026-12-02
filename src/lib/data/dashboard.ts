@@ -1,5 +1,5 @@
 import "server-only";
-import { connection } from "next/server";
+import { cacheLife } from "next/cache";
 import { requireUser } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import type { AppUser } from "@/lib/user";
@@ -59,7 +59,8 @@ function projectCard(row: {
 }
 
 export async function getDashboardData(): Promise<DashboardData> {
-  await connection();
+  "use cache: private";
+  cacheLife({ stale: 300 });
   const user = await requireUser();
   const supabase = await createClient();
 

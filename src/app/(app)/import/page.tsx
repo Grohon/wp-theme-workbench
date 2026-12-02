@@ -5,8 +5,6 @@ import { getProjectsData } from "@/lib/data/projects";
 import { ImportForm } from "@/components/import/import-form";
 
 export const metadata: Metadata = { title: "Import theme.json" };
-export const instant = false;
-
 export default async function ImportPage() {
   const [folderData, projectData] = await Promise.all([getFoldersData(), getProjectsData()]);
 

@@ -1,5 +1,6 @@
 import "server-only";
 import { cache } from "react";
+import { cacheLife } from "next/cache";
 import type { AppUser } from "@/lib/user";
 import {
   type NavigationData,
@@ -25,7 +26,11 @@ async function fetchAllRows<T>(
   }
 }
 
-export const getNavigationData = cache(async (user: AppUser): Promise<NavigationData> => {
+/** Cached in the browser per session so the sidebar shell can be prefetched. */
+async function getCachedNavigationData(user: AppUser): Promise<NavigationData> {
+  "use cache: private";
+  cacheLife({ stale: 300 });
+
   const supabase = await createClient();
   const [folderRows, projectRows, membershipRows] = await Promise.all([
     fetchAllRows<{ id: string; name: string; owner_id: string; parent_id: string | null }>(
@@ -136,4 +141,6 @@ export const getNavigationData = cache(async (user: AppUser): Promise<Navigation
     sharedFolders,
     sharedProjects: [],
   };
-});
+}
+
+export const getNavigationData = cache(getCachedNavigationData);

@@ -3,8 +3,6 @@ import { getProjectsData } from "@/lib/data/projects";
 import { CompareForm } from "@/components/compare/compare-form";
 
 export const metadata: Metadata = { title: "Compare themes" };
-export const instant = false;
-
 export default async function ComparePage() {
   const data = await getProjectsData();
 

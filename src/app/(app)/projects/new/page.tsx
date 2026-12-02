@@ -9,8 +9,6 @@ import { NativeSelect } from "@/components/ui/select-native";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 
 export const metadata: Metadata = { title: "New project" };
-export const instant = false;
-
 export default async function NewProjectPage() {
   const data = await getProjectsData();
 

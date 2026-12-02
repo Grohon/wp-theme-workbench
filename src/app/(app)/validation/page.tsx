@@ -1,13 +1,21 @@
+import { Suspense } from "react";
 import type { Metadata } from "next";
 import { getProjectsData } from "@/lib/data/projects";
 import { ValidationPanel } from "@/components/validation/validation-panel";
+import { CardSkeleton } from "@/components/app/card-skeleton";
 
 export const metadata: Metadata = { title: "Validation" };
-export const instant = false;
 
-export default async function ValidationPage() {
+async function ValidationContent() {
   const data = await getProjectsData();
+  return (
+    <ValidationPanel
+      projects={data.projects.map((project) => ({ id: project.id, name: project.name }))}
+    />
+  );
+}
 
+export default function ValidationPage() {
   return (
     <div className="mx-auto w-full max-w-4xl space-y-6">
       <header>
@@ -16,7 +24,9 @@ export default async function ValidationPage() {
           Diagnose theme.json structure without modifying the document.
         </p>
       </header>
-      <ValidationPanel projects={data.projects.map((project) => ({ id: project.id, name: project.name }))} />
+      <Suspense fallback={<CardSkeleton />}>
+        <ValidationContent />
+      </Suspense>
     </div>
   );
 }

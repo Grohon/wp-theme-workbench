@@ -17,8 +17,6 @@ import {
 import { ProjectCardMenu } from "@/components/project/project-card-menu";
 
 export const metadata: Metadata = { title: "My Projects" };
-export const instant = false;
-
 function formatDate(value: string): string {
   return new Date(value).toLocaleDateString(undefined, {
     year: "numeric",

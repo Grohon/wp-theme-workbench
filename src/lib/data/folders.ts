@@ -1,5 +1,5 @@
 import "server-only";
-import { connection } from "next/server";
+import { cacheLife } from "next/cache";
 import { requireUser } from "@/lib/auth";
 import { getNavigationData, type SidebarFolder } from "@/lib/data/navigation";
 import { createClient } from "@/lib/supabase/server";
@@ -27,7 +27,8 @@ export type FoldersData = {
 };
 
 export async function getFoldersData(): Promise<FoldersData> {
-  await connection();
+  "use cache: private";
+  cacheLife({ stale: 300 });
   const user = await requireUser();
   const navigation = await getNavigationData(user);
   const supabase = await createClient();

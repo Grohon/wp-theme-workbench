@@ -1,5 +1,5 @@
 import "server-only";
-import { connection } from "next/server";
+import { cacheLife } from "next/cache";
 import { requireUser } from "@/lib/auth";
 import {
   flattenFolderTree,
@@ -34,7 +34,8 @@ function collectRoles(
 }
 
 export async function getProjectsData(): Promise<ProjectsData> {
-  await connection();
+  "use cache: private";
+  cacheLife({ stale: 300 });
   const user = await requireUser();
   const supabase = await createClient();
   const navigation = await getNavigationData(user);

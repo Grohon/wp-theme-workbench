@@ -18,8 +18,6 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 
 export const metadata: Metadata = { title: "Admin Center" };
-export const instant = false;
-
 export default async function AdminPage() {
   const data = await getAdminData();
 
@@ -83,7 +81,7 @@ export default async function AdminPage() {
                         {color.name} <span className="font-mono text-xs text-muted-foreground">{color.hex}</span>
                       </p>
                       <p className="text-xs text-muted-foreground">
-                        {color.color_family ?? "Unclassified"} · {color.algorithm_version}
+                        {color.color_family ?? "Unclassified"} Â· {color.algorithm_version}
                       </p>
                     </div>
                   </div>
@@ -208,7 +206,7 @@ export default async function AdminPage() {
                     <Badge variant="secondary">{item.confidence ?? "Low"}</Badge>
                   </div>
                   <p className="text-xs text-muted-foreground">
-                    {item.naming_source ?? "generated"} · {item.status}
+                    {item.naming_source ?? "generated"} Â· {item.status}
                   </p>
                   <div className="flex flex-wrap gap-2">
                     {[
@@ -244,7 +242,7 @@ export default async function AdminPage() {
                 defaultValue={data.settings?.consensus_min_projects ?? 3} />
             </div>
             <div className="space-y-1">
-              <label className="text-xs text-muted-foreground" htmlFor="consensus-agreement">Required agreement (0–1)</label>
+              <label className="text-xs text-muted-foreground" htmlFor="consensus-agreement">Required agreement (0â€“1)</label>
               <Input id="consensus-agreement" name="consensusAgreement" type="number" step="0.05" min={0} max={1}
                 defaultValue={data.settings?.consensus_agreement ?? 0.75} />
             </div>
@@ -267,7 +265,7 @@ export default async function AdminPage() {
           </form>
           <div className="mt-3 text-xs text-muted-foreground">
             {data.dataset.map((entry) => (
-              <p key={entry.version}>{entry.version} · {entry.entry_count} entries</p>
+              <p key={entry.version}>{entry.version} Â· {entry.entry_count} entries</p>
             ))}
           </div>
         </CardContent>
@@ -330,8 +328,8 @@ export default async function AdminPage() {
                   <p className="font-medium">{entry.action}</p>
                   <p className="text-xs text-muted-foreground">
                     {entry.hex ?? "global"}
-                    {entry.previous_name ? ` · ${entry.previous_name} → ${entry.new_name ?? ""}` : ""}
-                    {!entry.previous_name && entry.new_name ? ` · ${entry.new_name}` : ""}
+                    {entry.previous_name ? ` Â· ${entry.previous_name} â†’ ${entry.new_name ?? ""}` : ""}
+                    {!entry.previous_name && entry.new_name ? ` Â· ${entry.new_name}` : ""}
                   </p>
                 </div>
                 <span className="text-xs text-muted-foreground" data-tabular>

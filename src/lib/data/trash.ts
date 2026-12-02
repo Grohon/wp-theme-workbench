@@ -1,5 +1,5 @@
 import "server-only";
-import { connection } from "next/server";
+import { cacheLife } from "next/cache";
 import { requireUser } from "@/lib/auth";
 import { createServiceClient } from "@/lib/supabase/service";
 
@@ -8,16 +8,19 @@ export type TrashProject = {
   name: string;
   deletedAt: string;
   folderId: string | null;
+  daysRemaining: number;
 };
 
 export type TrashFolder = {
   id: string;
   name: string;
   deletedAt: string;
+  daysRemaining: number;
 };
 
 export async function getTrashData() {
-  await connection();
+  "use cache: private";
+  cacheLife({ stale: 300 });
   const user = await requireUser();
   const service = createServiceClient();
 
@@ -71,18 +74,27 @@ export async function getTrashData() {
     .not("deleted_at", "is", null)
     .eq("owner_id", user.id);
 
+  const trashDays = settings?.trash_days ?? 30;
+  const now = Date.now();
+  const daysRemaining = (deletedAt: string) => {
+    const expires = new Date(deletedAt).getTime() + trashDays * 24 * 60 * 60 * 1000;
+    return Math.max(0, Math.ceil((expires - now) / (24 * 60 * 60 * 1000)));
+  };
+
   return {
-    trashDays: settings?.trash_days ?? 30,
+    trashDays,
     projects: (projectRows ?? []).map((row) => ({
       id: row.id,
       name: row.name,
       deletedAt: row.deleted_at as string,
       folderId: row.folder_id as string | null,
+      daysRemaining: daysRemaining(row.deleted_at as string),
     })),
     folders: (folderRows ?? []).map((row) => ({
       id: row.id,
       name: row.name,
       deletedAt: row.deleted_at as string,
+      daysRemaining: daysRemaining(row.deleted_at as string),
     })),
     isAdmin: user.isAdmin,
   };

@@ -1,7 +1,8 @@
+import { Suspense } from "react";
 import { SubmitButton } from "@/components/ui/submit-button";
 import type { Metadata } from "next";
 import { NativeSelect } from "@/components/ui/select-native";
-import { connection } from "next/server";
+import { cacheLife } from "next/cache";
 import { requireUser } from "@/lib/auth";
 import {
   cancelAccountDeletion,
@@ -17,12 +18,24 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { CardSkeleton } from "@/components/app/card-skeleton";
 
 export const metadata: Metadata = { title: "My Account" };
-export const instant = false;
 
-export default async function AccountPage() {
-  await connection();
+const inventoryLabels: Record<string, string> = {
+  folders_owned: "Owned folders",
+  folders_trashed: "Folders in trash",
+  accepted_folder_memberships: "Shared folder memberships",
+  pending_invitations: "Pending invitations",
+  projects_created: "Projects",
+  projects_trashed: "Projects in trash",
+  notifications: "Notifications",
+  revisions_authored: "Revisions authored",
+};
+
+async function AccountDetails() {
+  "use cache: private";
+  cacheLife({ stale: 300 });
   const user = await requireUser();
   const supabase = await createClient();
   const { data: sessionData } = await supabase.auth.getSession();
@@ -37,24 +50,9 @@ export default async function AccountPage() {
     .maybeSingle();
   const deletionPending = deletionState?.state === "deletion_pending";
   const inventory = (deletionState?.inventory ?? {}) as Record<string, number>;
-  const inventoryLabels: Record<string, string> = {
-    folders_owned: "Owned folders",
-    folders_trashed: "Folders in trash",
-    accepted_folder_memberships: "Shared folder memberships",
-    pending_invitations: "Pending invitations",
-    projects_created: "Projects",
-    projects_trashed: "Projects in trash",
-    notifications: "Notifications",
-    revisions_authored: "Revisions authored",
-  };
 
   return (
-    <div className="mx-auto w-full max-w-3xl space-y-6">
-      <header>
-        <h1>My Account</h1>
-        <p className="text-muted-foreground">Profile, avatar, and security settings.</p>
-      </header>
-
+    <>
       <Card>
         <CardHeader>
           <CardTitle>Profile</CardTitle>
@@ -76,11 +74,7 @@ export default async function AccountPage() {
             </div>
             <div className="space-y-2">
               <Label htmlFor="avatarPreference">Avatar</Label>
-              <NativeSelect
-                id="avatarPreference"
-                name="avatarPreference"
-                defaultValue="initials"
-              >
+              <NativeSelect id="avatarPreference" name="avatarPreference" defaultValue="initials">
                 <option value="initials">Initials</option>
                 <option value="gravatar">Gravatar</option>
                 <option value="upload">Uploaded</option>
@@ -111,9 +105,7 @@ export default async function AccountPage() {
               {sessions.map((session) => (
                 <div key={session.id} className="rounded-md border px-3 py-2 text-xs">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="font-medium">
-                      {new Date(session.createdAt).toLocaleString()}
-                    </span>
+                    <span className="font-medium">{new Date(session.createdAt).toLocaleString()}</span>
                     {session.isCurrent ? <Badge variant="secondary">This device</Badge> : null}
                   </div>
                   <p className="mt-1 truncate text-muted-foreground" title={session.userAgent ?? ""}>
@@ -127,9 +119,7 @@ export default async function AccountPage() {
               ) : null}
             </div>
             <form action={signOutOtherSessions}>
-              <SubmitButton type="submit" size="sm" variant="outline">
-                Sign out other sessions
-              </SubmitButton>
+              <SubmitButton type="submit" size="sm" variant="outline">Sign out other sessions</SubmitButton>
             </form>
           </CardContent>
         </Card>
@@ -162,23 +152,14 @@ export default async function AccountPage() {
                 <form action={confirmAccountDeletion} className="flex flex-1 flex-col gap-3 sm:flex-row">
                   <div className="flex-1 space-y-2">
                     <Label htmlFor="delete-final-confirmation">Type DELETE again to finalize</Label>
-                    <Input
-                      id="delete-final-confirmation"
-                      name="confirmation"
-                      placeholder="DELETE"
-                      required
-                    />
+                    <Input id="delete-final-confirmation" name="confirmation" placeholder="DELETE" required />
                   </div>
                   <div className="flex items-end">
-                    <SubmitButton type="submit" variant="destructive">
-                      Permanently delete account
-                    </SubmitButton>
+                    <SubmitButton type="submit" variant="destructive">Permanently delete account</SubmitButton>
                   </div>
                 </form>
                 <form action={cancelAccountDeletion} className="flex items-end">
-                  <SubmitButton type="submit" variant="outline">
-                    Cancel deletion request
-                  </SubmitButton>
+                  <SubmitButton type="submit" variant="outline">Cancel deletion request</SubmitButton>
                 </form>
               </div>
             </>
@@ -189,14 +170,26 @@ export default async function AccountPage() {
                 <Input id="delete-confirmation" name="confirmation" placeholder="DELETE" required />
               </div>
               <div className="flex items-end">
-                <SubmitButton type="submit" variant="destructive">
-                  Review account deletion
-                </SubmitButton>
+                <SubmitButton type="submit" variant="destructive">Review account deletion</SubmitButton>
               </div>
             </form>
           )}
         </CardContent>
       </Card>
+    </>
+  );
+}
+
+export default function AccountPage() {
+  return (
+    <div className="mx-auto w-full max-w-3xl space-y-6">
+      <header>
+        <h1>My Account</h1>
+        <p className="text-muted-foreground">Profile, avatar, and security settings.</p>
+      </header>
+      <Suspense fallback={<CardSkeleton />}>
+        <AccountDetails />
+      </Suspense>
     </div>
   );
 }

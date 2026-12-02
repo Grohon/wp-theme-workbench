@@ -20,8 +20,6 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { NativeSelect } from "@/components/ui/select-native";
 
 export const metadata: Metadata = { title: "My Folders" };
-export const instant = false;
-
 function plural(count: number, singular: string, pluralForm = `${singular}s`): string {
   return `${count} ${count === 1 ? singular : pluralForm}`;
 }
@@ -50,7 +48,7 @@ function FolderTree({
                     </Link>
                   </CardTitle>
                   <CardDescription data-tabular>
-                    {plural(folder.totalCount, "project")} in this branch ·{" "}
+                    {plural(folder.totalCount, "project")} in this branch Â·{" "}
                     {plural(folder.children.length, "nested folder")}
                   </CardDescription>
                 </div>

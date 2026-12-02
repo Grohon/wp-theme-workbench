@@ -1,5 +1,5 @@
 import "server-only";
-import { connection } from "next/server";
+import { cacheLife } from "next/cache";
 import { notFound } from "next/navigation";
 import { z } from "zod";
 import { requireUser } from "@/lib/auth";
@@ -16,7 +16,8 @@ export type ProjectWorkspaceData = {
 };
 
 export async function getProjectWorkspace(id: string): Promise<ProjectWorkspaceData> {
-  await connection();
+  "use cache: private";
+  cacheLife({ stale: 300 });
   if (!z.string().uuid().safeParse(id).success) notFound();
   await requireUser();
   const supabase = await createClient();

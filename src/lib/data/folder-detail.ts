@@ -1,5 +1,5 @@
 import "server-only";
-import { connection } from "next/server";
+import { cacheLife } from "next/cache";
 import { notFound } from "next/navigation";
 import { z } from "zod";
 import { requireUser } from "@/lib/auth";
@@ -22,7 +22,8 @@ export type ChildFolder = {
 };
 
 export async function getFolderDetail(id: string) {
-  await connection();
+  "use cache: private";
+  cacheLife({ stale: 300 });
   if (!z.string().uuid().safeParse(id).success) notFound();
   const user = await requireUser();
   const supabase = await createClient();
