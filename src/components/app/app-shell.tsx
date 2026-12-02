@@ -156,23 +156,30 @@ function NavLink({
   label,
   active,
   collapsed,
-  depth = 0,
   icon: Icon,
   count,
+  tree = false,
+  indent,
   onNavigate,
 }: {
   href: string;
   label: string;
   active: boolean;
   collapsed: boolean;
-  depth?: number;
   icon?: typeof Bell;
   count?: number;
+  /** Tree rows are text-xs and own the caret slot plus their nesting indent. */
+  tree?: boolean;
+  indent?: number;
   onNavigate?: () => void;
 }) {
   // Prefetch only after intent. With Partial Prefetching, `false` skips the
   // App Shell request and `true` resolves the destination before navigation.
   const [intent, setIntent] = useState(false);
+  // The caret sits over this padding, so the hover/active fill still spans the
+  // full row instead of starting after the gutter.
+  const indentStyle =
+    !collapsed && indent !== undefined ? { paddingLeft: indent + 16 } : undefined;
 
   return (
     <Link
@@ -181,14 +188,13 @@ function NavLink({
       prefetch={intent ? true : false}
       onMouseEnter={() => setIntent(true)}
       onFocus={() => setIntent(true)}
+      style={indentStyle}
       className={cn(
         buttonVariants({ variant: active ? "secondary" : "ghost" }),
         "h-7 w-full justify-start",
         active && "bg-primary/10 text-foreground hover:bg-primary/15",
         collapsed && "justify-center px-0",
-        depth > 0 && "pl-3 text-xs",
-        depth > 1 && "pl-5",
-        depth > 2 && "pl-7",
+        tree && "px-0 text-xs",
       )}
       onClick={onNavigate}
     >
@@ -208,21 +214,34 @@ function ExpandButton({
   label,
   open,
   onClick,
+  className,
+  style,
 }: {
   label: string;
   open: boolean;
   onClick: () => void;
+  className?: string;
+  style?: React.CSSProperties;
 }) {
   return (
     <button
       type="button"
       aria-label={`${open ? "Collapse" : "Expand"} ${label}`}
       onClick={onClick}
-      className="flex size-5 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
+      style={style}
+      className={cn(
+        "flex size-4 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground",
+        className,
+      )}
     >
       {open ? <ChevronDown className="size-3.5" /> : <ChevronRight className="size-3.5" />}
     </button>
   );
+}
+
+/** Nested rows step right by 12px; the row itself always spans the full width. */
+function treeIndent(depth: number): number {
+  return Math.max(0, depth - 1) * 12;
 }
 
 function ProjectLink({
@@ -244,8 +263,9 @@ function ProjectLink({
       label={project.name}
       active={isActive(activePathname, `/projects/${project.id}`)}
       collapsed={collapsed}
-      depth={depth}
       icon={FileJson}
+      tree
+      indent={treeIndent(depth)}
       onNavigate={onNavigate}
     />
   );
@@ -270,25 +290,31 @@ function FolderNode({
 }) {
   const key = `folder:${folder.id}`;
   const open = Boolean(expanded[key]) && !collapsed;
+  const indent = treeIndent(depth);
 
   return (
     <div className="space-y-0">
-      <div className="flex items-center gap-0.5">
+      <div className="relative">
+        <NavLink
+          href={`/folders/${folder.id}`}
+          label={folder.name}
+          active={isActive(pathname, `/folders/${folder.id}`)}
+          collapsed={collapsed}
+          icon={Folder}
+          count={folder.totalCount}
+          tree
+          indent={indent}
+          onNavigate={onNavigate}
+        />
         {!collapsed ? (
-          <ExpandButton label={folder.name} open={open} onClick={() => onToggle(key, !open)} />
-        ) : null}
-        <div className="min-w-0 flex-1">
-          <NavLink
-            href={`/folders/${folder.id}`}
+          <ExpandButton
             label={folder.name}
-            active={isActive(pathname, `/folders/${folder.id}`)}
-            collapsed={collapsed}
-            depth={depth}
-            icon={Folder}
-            count={folder.totalCount}
-            onNavigate={onNavigate}
+            open={open}
+            onClick={() => onToggle(key, !open)}
+            className="absolute top-1/2 -translate-y-1/2"
+            style={{ left: indent }}
           />
-        </div>
+        ) : null}
       </div>
       {open ? (
         <div className="space-y-0">
@@ -347,42 +373,48 @@ function TreeSection({
 
   return (
     <div className="space-y-0">
-      <div className="flex items-center gap-0.5">
+      <div className="relative">
+        <button
+          type="button"
+          onClick={() => onToggle(key, !open)}
+          style={collapsed ? undefined : { paddingLeft: 16 }}
+          className={cn(
+            buttonVariants({ variant: "ghost" }),
+            "h-7 w-full justify-start px-0",
+            collapsed && "justify-center",
+          )}
+          title={collapsed ? label : undefined}
+        >
+          <Folder className="size-4 shrink-0" />
+          {!collapsed ? (
+            <>
+              <span className="min-w-0 flex-1 truncate text-left">{label}</span>
+              <span className="shrink-0 text-[10px] text-muted-foreground" data-tabular>
+                {total}
+              </span>
+            </>
+          ) : null}
+        </button>
         {!collapsed ? (
-          <ExpandButton label={label} open={open} onClick={() => onToggle(key, !open)} />
-        ) : null}
-        <div className="min-w-0 flex-1">
-          <button
-            type="button"
+          <ExpandButton
+            label={label}
+            open={open}
             onClick={() => onToggle(key, !open)}
-            className={cn(
-              buttonVariants({ variant: "ghost" }),
-              "h-7 w-full justify-start",
-              collapsed && "justify-center px-0",
-            )}
-            title={collapsed ? label : undefined}
-          >
-            <Folder className="size-4 shrink-0" />
-            {!collapsed ? (
-              <>
-                <span className="min-w-0 flex-1 truncate text-left">{label}</span>
-                <span className="shrink-0 text-[10px] text-muted-foreground" data-tabular>
-                  {total}
-                </span>
-              </>
-            ) : null}
-          </button>
-        </div>
+            className="absolute top-1/2 -translate-y-1/2"
+            style={{ left: 0 }}
+          />
+        ) : null}
       </div>
       {open ? (
         <div className="space-y-0">
+          {/* Folders and root projects are siblings, so both sit one level in. */}
           {projects.map((project) => (
             <ProjectLink
               key={project.id}
               project={project}
               activePathname={pathname}
               collapsed={collapsed}
-              depth={2}
+              depth={1}
               onNavigate={onNavigate}
             />
           ))}
