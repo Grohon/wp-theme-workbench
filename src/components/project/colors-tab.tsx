@@ -23,10 +23,7 @@ type PaletteEntry = Record<string, JsonValue> & { color: string };
 
 type Suggestion = {
   name: string;
-  confidence: string;
   alternatives: string[];
-  evidence: string;
-  source: string;
 };
 
 type LibraryColor = { hex: string; name: string };
@@ -302,10 +299,8 @@ export function ColorsTab({ document, update }: { document: ThemeDocument; updat
                   value={typeof entry.name === "string" ? entry.name : ""}
                   onChange={(event) => patch(index, "name", event.target.value)}
                 />
-                {suggestion ? (
+                {suggestion && suggestion.alternatives.length > 0 ? (
                   <div className="flex flex-wrap gap-1">
-                    <Badge variant="outline">{suggestion.source}</Badge>
-                    <Badge variant="secondary">{suggestion.confidence}</Badge>
                     {suggestion.alternatives.slice(0, 2).map((alternative) => (
                       <button
                         key={alternative}
