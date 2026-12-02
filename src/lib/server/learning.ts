@@ -296,6 +296,37 @@ function buildDesiredObservations(observations: ColorObservation[]): DesiredObse
   return desired;
 }
 
+/** Indexes existing rows by stable observation key, preferring the oldest active row. */
+export function indexExistingObservations(
+  existing: ExistingObservation[],
+): Map<string, ExistingObservation> {
+  const byKey = new Map<string, ExistingObservation>();
+  for (const row of existing) {
+    const key = observationKey({
+      hex: row.hex,
+      isPrimary: row.is_primary,
+      sourceKind: row.source_kind,
+      sourcePath: row.source_path,
+      name: row.name,
+      isEvidence: !row.is_primary && row.source_kind === "palette" && row.name !== null,
+    });
+    const current = byKey.get(key);
+    if (!current) {
+      byKey.set(key, row);
+      continue;
+    }
+    if (current.active && !row.active) continue;
+    if (!current.active && row.active) {
+      byKey.set(key, row);
+      continue;
+    }
+    const currentFirst = current.first_observed_at ?? "";
+    const rowFirst = row.first_observed_at ?? "";
+    if (rowFirst < currentFirst) byKey.set(key, row);
+  }
+  return byKey;
+}
+
 /** Runs async work with a small concurrency cap to avoid both serial RTTs and connection bursts. */
 async function mapLimited<T, R>(
   items: T[],
@@ -338,26 +369,7 @@ export async function syncProjectObservations(
   // Include inactive rows so a Trash/restore cycle reactivates the original row
   // (with its ID and first-seen timestamp) instead of inserting a new identity.
   const existing = (existingRows ?? []) as ExistingObservation[];
-  const existingByKey = new Map<string, ExistingObservation>();
-  for (const row of existing) {
-    const key = observationKey({
-      hex: row.hex,
-      isPrimary: row.is_primary,
-      sourceKind: row.source_kind,
-      sourcePath: row.source_path,
-      name: row.name,
-      isEvidence: !row.is_primary && row.source_kind === "palette" && row.name !== null,
-    });
-    const current = existingByKey.get(key);
-    if (!current || (current.active && !row.active)) continue;
-    if (!current.active && row.active) {
-      existingByKey.set(key, row);
-      continue;
-    }
-    const currentFirst = current.first_observed_at ?? "";
-    const rowFirst = row.first_observed_at ?? "";
-    if (rowFirst < currentFirst) existingByKey.set(key, row);
-  }
+  const existingByKey = indexExistingObservations(existing);
 
   const now = new Date().toISOString();
   const desiredKeys = new Set<string>();
@@ -396,7 +408,12 @@ export async function syncProjectObservations(
       ? service.from("color_observations").update(payload).eq("id", id)
       : service.from("color_observations").insert(payload);
     const { error } = await query;
-    if (error) throw new Error(error.message);
+    if (error) {
+      throw new Error(
+        `Failed to ${id ? "update" : "insert"} observation ${String(payload.hex)} ` +
+          `(primary=${String(payload.is_primary)}, path=${String(payload.source_path)}): ${error.message}`,
+      );
+    }
   });
 
   const staleIds = existing
