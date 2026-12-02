@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" role="img" aria-label="WordPress Theme Workbench">
+  <title>WordPress Theme Workbench</title>
+  <!-- Same mark as the app shell logo: theme.json braces on a primary tile. -->
+  <rect width="32" height="32" rx="7" fill="#105bbe" />
+  <g
+    fill="none"
+    stroke="#fbfcff"
+    stroke-width="2.6"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+    transform="translate(2.667 2.667) scale(1.1111)"
+  >
+    <path d="M8 3H7a2 2 0 0 0-2 2v5a2 2 0 0 1-2 2 2 2 0 0 1 2 2v5c0 1.1.9 2 2 2h1" />
+    <path d="M16 21h1a2 2 0 0 0 2-2v-5c0-1.1.9-2 2-2a2 2 0 0 1-2-2V5a2 2 0 0 0-2-2h-1" />
+  </g>
+</svg>
