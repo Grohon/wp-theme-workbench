@@ -93,7 +93,7 @@ export function SettingsTab({
         </div>
       </details>
 
-      <details className="rounded-lg border">
+      <details open className="rounded-lg border">
         <summary className="cursor-pointer px-4 py-3 font-medium">Typography</summary>
         <div className="space-y-5 border-t px-4 py-4">
           <div className="space-y-2">
@@ -241,7 +241,7 @@ export function SettingsTab({
         </div>
       </details>
 
-      <details className="rounded-lg border">
+      <details open className="rounded-lg border">
         <summary className="cursor-pointer px-4 py-3 font-medium">Spacing and other settings</summary>
         <div className="border-t px-4 py-4 text-sm text-muted-foreground">
           {analysis.spacing.presetCount} spacing presets detected. Unknown properties are preserved in the JSON document.
