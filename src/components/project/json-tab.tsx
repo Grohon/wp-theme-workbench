@@ -5,8 +5,9 @@ import dynamic from "next/dynamic";
 import { json } from "@codemirror/lang-json";
 import { search, searchKeymap } from "@codemirror/search";
 import { EditorView, keymap } from "@codemirror/view";
-import { githubDark } from "@uiw/codemirror-theme-github";
+import { githubDark, githubLight } from "@uiw/codemirror-theme-github";
 import { parseThemeJson, type ThemeDocument } from "@/lib/domain/theme-json";
+import { useIsDark } from "@/hooks/use-appearance";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 
@@ -34,6 +35,7 @@ export function JsonTab({
 }) {
   const [text, setText] = useState(() => JSON.stringify(themeDocument, null, 2));
   const [error, setError] = useState<string | null>(null);
+  const isDark = useIsDark();
   // Tracks the document produced by this editor so undo, redo, and revision
   // restore can resync the text without overwriting in-progress typing.
   const localDocumentRef = useRef<ThemeDocument | null>(null);
@@ -175,7 +177,7 @@ export function JsonTab({
             }
           }}
           extensions={extensions}
-          theme={githubDark}
+          theme={isDark ? githubDark : githubLight}
           height="60vh"
           basicSetup={{ foldGutter: true, highlightActiveLine: true, autocompletion: true }}
         />

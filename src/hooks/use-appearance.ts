@@ -20,6 +20,26 @@ function getDarkSnapshot() {
   return typeof document !== "undefined" && document.documentElement.classList.contains("dark");
 }
 
+/**
+ * Watches the `dark` class itself rather than only the preference writes.
+ * The settings panel applies a preference from an effect, which changes the
+ * class after listeners have already been notified; observing the attribute
+ * keeps `useIsDark` correct no matter which control flipped the theme.
+ */
+function subscribeDarkClass(listener: () => void) {
+  const unsubscribe = subscribe(listener);
+  if (typeof document === "undefined") return unsubscribe;
+  const observer = new MutationObserver(() => listener());
+  observer.observe(document.documentElement, {
+    attributes: true,
+    attributeFilter: ["class"],
+  });
+  return () => {
+    observer.disconnect();
+    unsubscribe();
+  };
+}
+
 function read(key: string, fallback: string): string {
   if (typeof window === "undefined") return fallback;
   return window.localStorage.getItem(key) ?? fallback;
@@ -45,11 +65,7 @@ export function useAppearance(): [Appearance, (value: Appearance) => void] {
 }
 
 export function useIsDark(): boolean {
-  return useSyncExternalStore(
-    subscribeAppearance,
-    getDarkSnapshot,
-    () => false,
-  );
+  return useSyncExternalStore(subscribeDarkClass, getDarkSnapshot, () => false);
 }
 
 export function useDensity(): [Density, (value: Density) => void] {
