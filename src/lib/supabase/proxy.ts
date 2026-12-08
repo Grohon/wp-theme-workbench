@@ -24,6 +24,43 @@ function isAuthCookie(name: string): boolean {
   return name === REMEMBER_COOKIE || (name.startsWith("sb-") && name.includes("-auth-token"));
 }
 
+/**
+ * Top-level URL segments rendered under the authenticated `(app)` layout.
+ *
+ * These routes are gated here rather than in the `(app)` layout. A layout-level
+ * `redirect()` aborts the render *above* the page segment, which makes Next's
+ * Cache Components instant validation fail with "the target segment was
+ * prevented from rendering" on every prefetch. Redirecting in middleware keeps
+ * the render from starting at all, and sends signed-out prefetches straight to
+ * the login page.
+ *
+ * Keep in sync with `src/app/(app)/`.
+ */
+const PROTECTED_SEGMENTS = new Set([
+  "account",
+  "admin",
+  "analyze",
+  "compare",
+  "contrast",
+  "dashboard",
+  "folders",
+  "import",
+  "library",
+  "notifications",
+  "projects",
+  "settings",
+  "shared",
+  "similar",
+  "trash",
+  "typography",
+  "validation",
+]);
+
+function isProtectedPath(pathname: string): boolean {
+  const segment = pathname.split("/")[1] ?? "";
+  return PROTECTED_SEGMENTS.has(segment);
+}
+
 /** Optimistic session refresh only. Authorization stays in RLS and route handlers. */
 export async function refreshSession(request: NextRequest) {
   let response = NextResponse.next({ request });
@@ -50,20 +87,51 @@ export async function refreshSession(request: NextRequest) {
     },
   });
 
+  let signedIn = false;
+  let stale = false;
   try {
-    const { error } = await supabase.auth.getUser();
-    if (!isStaleSession(error)) return response;
+    const { data, error } = await supabase.auth.getUser();
+    signedIn = Boolean(data?.user);
+    stale = !signedIn && isStaleSession(error);
   } catch (error) {
-    if (!isStaleSession(error)) return response;
+    stale = isStaleSession(error);
   }
 
-  // The refresh token no longer exists. Drop the stale session cookies so the
-  // next request starts clean instead of retrying the same invalid token.
-  const cleared = NextResponse.next({ request });
-  for (const cookie of request.cookies.getAll()) {
-    if (!isAuthCookie(cookie.name)) continue;
-    request.cookies.delete(cookie.name);
-    cleared.cookies.set(cookie.name, "", { maxAge: 0, path: "/" });
+  if (stale) {
+    // The refresh token no longer exists. Drop the stale session cookies so the
+    // next request starts clean instead of retrying the same invalid token.
+    const cleared = NextResponse.next({ request });
+    for (const cookie of request.cookies.getAll()) {
+      if (!isAuthCookie(cookie.name)) continue;
+      request.cookies.delete(cookie.name);
+      cleared.cookies.set(cookie.name, "", { maxAge: 0, path: "/" });
+    }
+    return gate(cleared, request, false);
   }
-  return cleared;
+
+  return gate(response, request, signedIn);
+}
+
+/**
+ * Sends signed-out requests for authenticated areas to the login page. This
+ * runs before the route renders, so Cache Components instant validation never
+ * sees a render aborted by an auth redirect.
+ */
+function gate(response: NextResponse, request: NextRequest, signedIn: boolean): NextResponse {
+  if (signedIn) return response;
+
+  const { pathname, search } = request.nextUrl;
+  if (!isProtectedPath(pathname)) return response;
+
+  const loginUrl = request.nextUrl.clone();
+  loginUrl.pathname = "/login";
+  loginUrl.search = "";
+  loginUrl.searchParams.set("next", `${pathname}${search}`);
+
+  // Preserve any refreshed session cookies on this same response.
+  const redirectResponse = NextResponse.redirect(loginUrl);
+  for (const cookie of response.cookies.getAll()) {
+    redirectResponse.cookies.set(cookie);
+  }
+  return redirectResponse;
 }

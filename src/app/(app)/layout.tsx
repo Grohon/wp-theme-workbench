@@ -13,6 +13,11 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
 }
 
 async function AuthenticatedShell({ children }: { children: React.ReactNode }) {
+  // Signed-out visitors are already redirected in middleware (`src/proxy.ts`),
+  // so this normally resolves without throwing. Keeping the check here covers a
+  // session that expires mid-request. Note that a redirect thrown from this
+  // layout aborts the render above the page segment, which is why Cache
+  // Components instant validation fails if signed-out prefetches get this far.
   const user = await requireUser();
   const navigation: NavigationData = await getNavigationData(user);
   return (
