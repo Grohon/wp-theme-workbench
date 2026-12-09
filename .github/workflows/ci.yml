@@ -41,10 +41,11 @@ jobs:
           SERVICE_KEY: ${{ secrets.E2E_SUPABASE_SERVICE_ROLE_KEY }}
           EMAIL: ${{ secrets.E2E_EMAIL }}
           PASSWORD: ${{ secrets.E2E_PASSWORD }}
+          PROJECT_REF: ${{ secrets.E2E_SUPABASE_PROJECT_REF }}
         run: |
           if [ -n "$ACCESS_TOKEN" ] && [ -n "$DB_PASSWORD" ] && \
              [ -n "$URL" ] && [ -n "$ANON_KEY" ] && [ -n "$SERVICE_KEY" ] && \
-             [ -n "$EMAIL" ] && [ -n "$PASSWORD" ]; then
+             [ -n "$EMAIL" ] && [ -n "$PROJECT_REF" ]; then
             echo "enabled=true" >> "$GITHUB_OUTPUT"
           else
             echo "enabled=false" >> "$GITHUB_OUTPUT"
@@ -53,6 +54,14 @@ jobs:
       - name: E2E skipped
         if: steps.e2e_config.outputs.enabled != 'true'
         run: echo "::notice::E2E secrets are not configured; skipping the isolated E2E job."
+
+      # Fork PRs cannot read secrets, so they keep the notice. Internal PRs and
+      # main must have a working E2E fixture or the check is genuinely failing.
+      - name: Fail if E2E is required but unconfigured
+        if: >-
+          steps.e2e_config.outputs.enabled != 'true' &&
+          (github.event_name == 'push' || github.event.pull_request.head.repo.fork == false)
+        run: echo "::error::E2E secrets are required for this event; see README 'E2E and demo scripts'." && exit 1
 
       - uses: actions/checkout@v4
         if: steps.e2e_config.outputs.enabled == 'true'
@@ -67,15 +76,37 @@ jobs:
         if: steps.e2e_config.outputs.enabled == 'true'
       - name: Apply migrations to isolated test project
         if: steps.e2e_config.outputs.enabled == 'true'
-        run: npx supabase db push --remote --yes
+        run: npx supabase db push --remote=${{ secrets.E2E_SUPABASE_PROJECT_REF }} --yes
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
           SUPABASE_DB_PASSWORD: ${{ secrets.E2E_SUPABASE_DB_PASSWORD }}
+      - name: Provision isolated E2E account
+        id: e2e_fixture
+        if: steps.e2e_config.outputs.enabled == 'true'
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.E2E_SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.E2E_SUPABASE_SERVICE_ROLE_KEY }}
+          DEMO_PROJECT_REF: ${{ secrets.E2E_SUPABASE_PROJECT_REF }}
+          ALLOW_DESTRUCTIVE_WRITES: "1"
+        run: |
+          output=$(node scripts/create-demo-login.mjs)
+          password=$(printf '%s\n' "$output" | sed -n 's/^Password: //p')
+          if [ -z "$password" ]; then
+            echo "::error::Demo account provisioning did not print a password."
+            exit 1
+          fi
+          email=$(printf '%s\n' "$output" | sed -n 's/^Email: //p')
+          if [ -z "$email" ]; then
+            echo "::error::Demo account provisioning did not print an email."
+            exit 1
+          fi
+          echo "password=$password" >> "$GITHUB_OUTPUT"
+          echo "email=$email" >> "$GITHUB_OUTPUT"
       - run: npm run test:e2e
         if: steps.e2e_config.outputs.enabled == 'true'
         env:
           NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.E2E_SUPABASE_URL }}
           NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.E2E_SUPABASE_ANON_KEY }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.E2E_SUPABASE_SERVICE_ROLE_KEY }}
-          E2E_EMAIL: ${{ secrets.E2E_EMAIL }}
-          E2E_PASSWORD: ${{ secrets.E2E_PASSWORD }}
+          E2E_EMAIL: ${{ steps.e2e_fixture.outputs.email || secrets.E2E_EMAIL }}
+          E2E_PASSWORD: ${{ steps.e2e_fixture.outputs.password || secrets.E2E_PASSWORD }}

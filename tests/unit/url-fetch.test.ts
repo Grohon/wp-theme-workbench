@@ -43,11 +43,30 @@ describe("fetchSafeJson", () => {
     expect(mockedRequest).not.toHaveBeenCalled();
   });
 
-  it("rejects IPv4-mapped IPv6 loopback", async () => {
-    mockedLookup.mockResolvedValueOnce([{ address: "::ffff:127.0.0.1", family: 6 }] as never);
+  it.each([
+    "::ffff:127.0.0.1",
+    "::ffff:7f00:1",
+    "0:0:0:0:0:ffff:7f00:1",
+    "::7f00:1",
+    "2002:7f00:1::",
+    "::ffff:a9fe:1",
+  ])("rejects private address in IPv6 form %s", async (address) => {
+    mockedLookup.mockResolvedValueOnce([{ address, family: 6 }] as never);
     await expect(fetchSafeJson("https://example.com/theme.json")).rejects.toThrow(
       /private network address/,
     );
+    expect(mockedRequest).not.toHaveBeenCalled();
+  });
+
+  it("allows a public IPv6 address", async () => {
+    mockedLookup.mockResolvedValueOnce([
+      { address: "2606:4700:4700::1111", family: 6 },
+    ] as never);
+    mockedRequest.mockResolvedValueOnce(
+      response(200, { "content-type": "application/json" }, [Buffer.from("{}")]) as never,
+    );
+    await expect(fetchSafeJson("https://example.com/theme.json")).resolves.toBe("{}");
+    expect(mockedRequest).toHaveBeenCalledTimes(1);
   });
 
   it("rejects plain HTTP", async () => {

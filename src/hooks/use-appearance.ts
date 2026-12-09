@@ -87,5 +87,10 @@ export function useApplyAppearance(
 ) {
   useEffect(() => {
     applyAppearance(appearance, density);
+    if (appearance !== "system") return;
+    const media = window.matchMedia("(prefers-color-scheme: dark)");
+    const onChange = () => applyAppearance("system", density);
+    media.addEventListener("change", onChange);
+    return () => media.removeEventListener("change", onChange);
   }, [appearance, density]);
 }

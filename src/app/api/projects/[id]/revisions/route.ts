@@ -89,7 +89,19 @@ export async function POST(request: Request, ctx: { params: Promise<{ id: string
   }
 
   // Observation naming is app-layer code: reconcile after the RPC commits.
-  // TODO(T-07): move this into the same database transaction.
-  await syncProjectObservations(id, source.document as ThemeDocument);
+  // TODO(T-07): move this into the same database transaction. A post-commit
+  // failure must not report a failed restore, since retrying would hit the CAS
+  // guard against the revision that was already restored successfully.
+  try {
+    await syncProjectObservations(id, source.document as ThemeDocument);
+  } catch (error) {
+    console.error("Post-restore observation sync failed", error);
+    return NextResponse.json({
+      revisionId,
+      document: source.document,
+      warning: "Revision restored, but color suggestions could not be refreshed.",
+    });
+  }
+
   return NextResponse.json({ revisionId, document: source.document });
 }

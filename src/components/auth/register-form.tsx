@@ -4,6 +4,7 @@ import { SubmitButton } from "@/components/ui/submit-button";
 import Link from "next/link";
 import { useEffect, useActionState } from "react";
 import { signUp } from "@/lib/actions/auth";
+import { safeNextPath } from "@/lib/navigation/safe-next";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -13,8 +14,9 @@ export function RegisterForm() {
 
   useEffect(() => {
     // A full page load is required: the session cookie arrives with the action response.
-    // eslint-disable-next-line @next/next/no-location-assign-relative-destination
-    if (state.success) window.location.assign("/dashboard");
+    if (!state.success) return;
+    const next = new URLSearchParams(window.location.search).get("next");
+    window.location.assign(safeNextPath(next));
   }, [state.success]);
 
   return (
@@ -50,7 +52,7 @@ export function RegisterForm() {
               required
             />
           </div>
-          {state.error ? <p className="text-sm text-destructive">{state.error}</p> : null}
+          {state.error ? <p role="alert" className="text-sm text-destructive">{state.error}</p> : null}
           {state.message ? <p className="text-sm text-muted-foreground">{state.message}</p> : null}
           <SubmitButton type="submit" className="w-full" disabled={pending}>
             {pending ? "Creating..." : "Create account"}

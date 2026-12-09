@@ -25,33 +25,60 @@ function isBlockedIpv4(ip: string): boolean {
   return false;
 }
 
-function embeddedIpv4FromIpv6(ip: string): string | null {
-  const value = ip.toLowerCase();
-  const mapped = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/.exec(value);
-  if (mapped) return mapped[1];
-  const compatible = /^::(\d+\.\d+\.\d+\.\d+)$/.exec(value);
-  if (compatible) return compatible[1];
-  // 6to4: 2002:wwxx:yyzz:: embeds ww.xx.yy.zz in bits 16-47.
-  const sixToFour = /^2002:([0-9a-f]{1,4}):([0-9a-f]{1,4}):/.exec(value);
-  if (sixToFour) {
-    const hi = Number.parseInt(sixToFour[1], 16);
-    const lo = Number.parseInt(sixToFour[2], 16);
-    return `${hi >> 8}.${hi & 0xff}.${lo >> 8}.${lo & 0xff}`;
+function groupsToIpv4(hi: number, lo: number): string {
+  return [hi >> 8, hi & 0xff, lo >> 8, lo & 0xff].join(".");
+}
+
+/** Expand any textual IPv6 into eight 16-bit groups, including dotted tails. */
+function expandIpv6(ip: string): number[] | null {
+  let value = ip.toLowerCase().split("%")[0];
+  if (value.includes(".")) {
+    const lastColon = value.lastIndexOf(":");
+    if (lastColon < 0) return null;
+    const dotted = value.slice(lastColon + 1);
+    if (!/^\d{1,3}(?:\.\d{1,3}){3}$/.test(dotted)) return null;
+    const octets = dotted.split(".").map(Number);
+    if (octets.some((octet) => octet > 255)) return null;
+    value = `${value.slice(0, lastColon + 1)}${((octets[0] << 8) | octets[1]).toString(16)}:${((octets[2] << 8) | octets[3]).toString(16)}`;
   }
-  // Teredo: 2001:0000::/32 embeds the client IPv4 address in the last 32 bits.
-  const teredo = /^2001:0(?:[0-9a-f]{0,3})(?::[0-9a-f]{0,4}){2}:([0-9a-f]{1,4}):([0-9a-f]{1,4})$/.exec(value);
-  if (teredo) {
-    const hi = Number.parseInt(teredo[1], 16);
-    const lo = Number.parseInt(teredo[2], 16);
-    // Teredo stores the IPv4 address bit-inverted.
-    const octets = [hi >> 8, hi & 0xff, lo >> 8, lo & 0xff].map((part) => 255 - part);
-    return octets.join(".");
+
+  const halves = value.split("::");
+  if (halves.length > 2) return null;
+  const parse = (part: string): number[] | null => {
+    if (!part) return [];
+    const groups = part.split(":");
+    if (groups.some((group) => !/^[0-9a-f]{1,4}$/.test(group))) return null;
+    return groups.map((group) => Number.parseInt(group, 16));
+  };
+  const left = parse(halves[0]);
+  const right = parse(halves[1] ?? "");
+  if (!left || !right) return null;
+  const missing = 8 - left.length - right.length;
+  if (halves.length === 1 ? missing !== 0 : missing < 1) return null;
+  return [...left, ...Array<number>(missing).fill(0), ...right];
+}
+
+/** Decode every IPv4-embedded IPv6 form, including hex-form mapped/compatible. */
+function embeddedIpv4FromGroups(g: number[]): string | null {
+  const allZero = (groups: number[]) => groups.every((group) => group === 0);
+  if (allZero(g.slice(0, 5)) && g[5] === 0xffff) return groupsToIpv4(g[6], g[7]);
+  if (allZero(g.slice(0, 6))) return groupsToIpv4(g[6], g[7]);
+  // 6to4: 2002:wwxx:yyzz:: embeds ww.xx.yy.zz in bits 16-47.
+  if (g[0] === 0x2002) return groupsToIpv4(g[1], g[2]);
+  // Teredo stores the IPv4 address bit-inverted in the last 32 bits.
+  if (g[0] === 0x2001 && g[1] === 0) {
+    return [g[6] >> 8, g[6] & 0xff, g[7] >> 8, g[7] & 0xff]
+      .map((part) => 255 - part)
+      .join(".");
   }
   return null;
 }
 
 function isBlockedIpv6(ip: string): boolean {
-  const value = ip.toLowerCase();
+  const value = ip.toLowerCase().split("%")[0];
+  const groups = expandIpv6(value);
+  // Unparseable IPv6 must fail closed rather than slip past the address check.
+  if (!groups) return true;
   if (value === "::" || value === "::1") return true;
   if (value.startsWith("fc") || value.startsWith("fd")) return true;
   if (/^fe[89ab]/.test(value)) return true;
@@ -59,7 +86,7 @@ function isBlockedIpv6(ip: string): boolean {
   if (value.startsWith("2001:db8")) return true;
   if (value.startsWith("2001:2:")) return true; // benchmarking
   if (value.startsWith("2001:10::")) return true; // ORCHID
-  const embedded = embeddedIpv4FromIpv6(value);
+  const embedded = embeddedIpv4FromGroups(groups);
   if (embedded && isBlockedIpv4(embedded)) return true;
   return false;
 }

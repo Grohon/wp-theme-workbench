@@ -48,7 +48,7 @@ function FolderTree({
                     </Link>
                   </CardTitle>
                   <CardDescription data-tabular>
-                    {plural(folder.totalCount, "project")} in this branch Â·{" "}
+                    {plural(folder.totalCount, "project")} in this branch ·{" "}
                     {plural(folder.children.length, "nested folder")}
                   </CardDescription>
                 </div>

@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { createProject } from "@/lib/actions/projects";
 import { getProjectsData } from "@/lib/data/projects";
-import { Button } from "@/components/ui/button";
+import { SubmitButton } from "@/components/ui/submit-button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/select-native";
@@ -46,7 +46,7 @@ export default async function NewProjectPage() {
               </NativeSelect>
             </div>
             <div className="sm:col-span-2">
-              <Button type="submit">Create project</Button>
+              <SubmitButton type="submit">Create project</SubmitButton>
             </div>
           </form>
         </CardContent>

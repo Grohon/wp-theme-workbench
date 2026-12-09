@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { createFolder } from "@/lib/actions/folders";
 import { getFoldersData } from "@/lib/data/folders";
 import { flattenFolderTree } from "@/lib/data/navigation";
-import { Button } from "@/components/ui/button";
+import { SubmitButton } from "@/components/ui/submit-button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/select-native";
@@ -48,7 +48,7 @@ export default async function NewFolderPage() {
               </NativeSelect>
             </div>
             <div className="sm:col-span-2">
-              <Button type="submit">Create folder</Button>
+              <SubmitButton type="submit">Create folder</SubmitButton>
             </div>
           </form>
         </CardContent>

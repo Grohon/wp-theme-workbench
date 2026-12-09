@@ -69,9 +69,23 @@ export async function PUT(request: Request, ctx: { params: Promise<{ id: string 
     );
   }
 
+  const updatedAt = new Date().toISOString();
+
   // Revision pruning already ran inside the RPC. Observation naming lives in the
   // app layer, so it is reconciled after the write commits: TODO(T-07) move it
-  // into the same database transaction.
-  await syncProjectObservations(id, parsed.data.document as ThemeDocument);
-  return NextResponse.json({ revisionId, updatedAt: new Date().toISOString() });
+  // into the same database transaction. A failure here must not turn a committed
+  // save into a client-visible failure, because retrying with the old base
+  // revision would then hit the CAS guard and appear to lose the user's edits.
+  try {
+    await syncProjectObservations(id, parsed.data.document as ThemeDocument);
+  } catch (error) {
+    console.error("Post-save observation sync failed", error);
+    return NextResponse.json({
+      revisionId,
+      updatedAt,
+      warning: "Saved, but color suggestions could not be refreshed.",
+    });
+  }
+
+  return NextResponse.json({ revisionId, updatedAt });
 }

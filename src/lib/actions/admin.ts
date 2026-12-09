@@ -2,14 +2,27 @@
 
 import { revalidatePath } from "next/cache";
 import { slugify } from "@/lib/domain/color";
-import { requireUser } from "@/lib/auth";
+import { requireAdmin } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { createServiceClient } from "@/lib/supabase/service";
 
-async function requireAdmin() {
-  const user = await requireUser();
-  if (!user.isAdmin) throw new Error("Administrator access required.");
-  return user;
+type ServiceClient = ReturnType<typeof createServiceClient>;
+
+function assertNoError(error: { message?: string } | null, fallback: string): void {
+  if (error) throw new Error(error.message || fallback);
+}
+
+type AuditRow = {
+  hex?: string;
+  action: string;
+  previous_name?: string | null;
+  new_name?: string | null;
+  actor_id: string;
+};
+
+async function insertAudit(service: ServiceClient, row: AuditRow): Promise<void> {
+  const { error } = await service.from("color_naming_audit_logs").insert(row);
+  assertNoError(error, "Could not write the audit log.");
 }
 
 function field(formData: FormData, name: string): string {
@@ -49,7 +62,7 @@ export async function setCanonicalReviewStatus(formData: FormData): Promise<void
     .update({ review_status: status, approved_by: status === "approved" ? user.id : null })
     .eq("hex", hex);
   if (error) throw new Error(error.message);
-  await service.from("color_naming_audit_logs").insert({
+  await insertAudit(service, {
     hex,
     action: "review_status",
     new_name: status,
@@ -73,7 +86,7 @@ export async function renameCanonicalColor(formData: FormData): Promise<void> {
   if (!current) throw new Error("Canonical color not found.");
 
   if (current.name !== name) {
-    await service.from("color_aliases").upsert(
+    const { error: aliasError } = await service.from("color_aliases").upsert(
       {
         hex,
         alias: current.name,
@@ -82,6 +95,7 @@ export async function renameCanonicalColor(formData: FormData): Promise<void> {
       },
       { onConflict: "hex,alias_normalized", ignoreDuplicates: true },
     );
+    assertNoError(aliasError, "Could not preserve the previous name as an alias.");
   }
 
   const slug = slugify(name);
@@ -91,7 +105,7 @@ export async function renameCanonicalColor(formData: FormData): Promise<void> {
     .update({ name, slug, approved_by: user.id, updated_at: new Date().toISOString() })
     .eq("hex", hex);
   if (error) throw new Error(error.message);
-  await service.from("color_naming_audit_logs").insert({
+  await insertAudit(service, {
     hex,
     action: "renamed",
     previous_name: current.name,
@@ -119,7 +133,7 @@ export async function addCanonicalAlias(formData: FormData): Promise<void> {
     { onConflict: "hex,alias_normalized", ignoreDuplicates: true },
   );
   if (error) throw new Error(error.message);
-  await service.from("color_naming_audit_logs").insert({
+  await insertAudit(service, {
     hex,
     action: "alias_added",
     new_name: alias,
@@ -141,7 +155,7 @@ export async function removeCanonicalAlias(formData: FormData): Promise<void> {
     .eq("id", aliasId)
     .eq("hex", hex);
   if (error) throw new Error(error.message);
-  await service.from("color_naming_audit_logs").insert({
+  await insertAudit(service, {
     hex,
     action: "alias_removed",
     actor_id: user.id,
@@ -172,7 +186,7 @@ export async function reviewNamingSuggestion(formData: FormData): Promise<void> 
       .eq("hex", suggestion.hex)
       .maybeSingle();
     if (current && current.name !== suggestion.suggested_name) {
-      await service.from("color_aliases").upsert(
+      const { error: aliasError } = await service.from("color_aliases").upsert(
         {
           hex: suggestion.hex,
           alias: current.name,
@@ -181,7 +195,8 @@ export async function reviewNamingSuggestion(formData: FormData): Promise<void> 
         },
         { onConflict: "hex,alias_normalized", ignoreDuplicates: true },
       );
-      await service
+      assertNoError(aliasError, "Could not preserve the previous name as an alias.");
+      const { error: renameError } = await service
         .from("canonical_colors")
         .update({
           name: suggestion.suggested_name,
@@ -190,7 +205,8 @@ export async function reviewNamingSuggestion(formData: FormData): Promise<void> 
           review_status: "approved",
         })
         .eq("hex", suggestion.hex);
-      await service.from("color_naming_audit_logs").insert({
+      assertNoError(renameError, "Could not apply the approved name.");
+      await insertAudit(service, {
         hex: suggestion.hex,
         action: "suggestion_approved",
         previous_name: current.name,
@@ -199,7 +215,7 @@ export async function reviewNamingSuggestion(formData: FormData): Promise<void> 
       });
     }
   } else {
-    await service.from("color_naming_audit_logs").insert({
+    await insertAudit(service, {
       hex: suggestion.hex,
       action: "suggestion_rejected",
       new_name: suggestion.suggested_name,
@@ -242,7 +258,7 @@ export async function reviewNamingRecommendation(formData: FormData): Promise<vo
       .maybeSingle();
     if (current && current.name !== recommendation.suggested_name) {
       previousName = current.name;
-      await service.from("color_aliases").upsert(
+      const { error: aliasError } = await service.from("color_aliases").upsert(
         {
           hex: recommendation.hex,
           alias: current.name,
@@ -251,6 +267,7 @@ export async function reviewNamingRecommendation(formData: FormData): Promise<vo
         },
         { onConflict: "hex,alias_normalized", ignoreDuplicates: true },
       );
+      assertNoError(aliasError, "Could not preserve the previous name as an alias.");
       const slug = slugify(recommendation.suggested_name);
       if (!slug) throw new Error("Suggested name must contain letters or numbers.");
       const { error } = await service
@@ -278,7 +295,7 @@ export async function reviewNamingRecommendation(formData: FormData): Promise<vo
     .eq("id", recommendationId);
   if (error) throw new Error(error.message);
 
-  await service.from("color_naming_audit_logs").insert({
+  await insertAudit(service, {
     hex: recommendation.hex,
     action: status === "accepted" ? "suggestion_approved" : "suggestion_rejected",
     previous_name: previousName,
@@ -313,7 +330,7 @@ export async function updateNamingSettings(formData: FormData): Promise<void> {
     })
     .eq("id", true);
   if (error) throw new Error(error.message);
-  await service.from("color_naming_audit_logs").insert({
+  await insertAudit(service, {
     action: "settings_updated",
     new_name: `${minProjects} projects / ${agreement}`,
     actor_id: user.id,
@@ -353,7 +370,7 @@ export async function updateRetentionSettings(formData: FormData): Promise<void>
     })
     .eq("id", true);
   if (error) throw new Error(error.message);
-  await service.from("color_naming_audit_logs").insert({
+  await insertAudit(service, {
     action: "settings_updated",
     new_name: `retention ${trashDays}d / ${maxRevisions} revs / ${revisionDays}d`,
     actor_id: user.id,

@@ -3,7 +3,6 @@
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import {
-  applyAppearance,
   useAppearance,
   useApplyAppearance,
   useDensity,
@@ -33,6 +32,7 @@ export function SettingsPanel() {
                   type="button"
                   size="sm"
                   variant={appearance === value ? "default" : "outline"}
+                  aria-pressed={appearance === value}
                   onClick={() => setAppearance(value)}
                 >
                   {value[0].toUpperCase() + value.slice(1)}
@@ -49,6 +49,7 @@ export function SettingsPanel() {
                   type="button"
                   size="sm"
                   variant={density === value ? "default" : "outline"}
+                  aria-pressed={density === value}
                   onClick={() => setDensity(value)}
                 >
                   {value[0].toUpperCase() + value.slice(1)}
@@ -60,7 +61,10 @@ export function SettingsPanel() {
             type="button"
             variant="ghost"
             size="sm"
-            onClick={() => applyAppearance("system", "comfortable")}
+            onClick={() => {
+              setAppearance("system");
+              setDensity("comfortable");
+            }}
           >
             Reset preferences
           </Button>

@@ -44,19 +44,37 @@ export async function POST(request: Request) {
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const actorId = user.id;
 
   // Optional source metadata is set after the RPC; the authenticated user still
   // has RLS update rights on the project they just created or imported into.
-  async function setSourceMetadata(projectId: string): Promise<NextResponse | null> {
+  async function setSourceMetadata(projectId: string): Promise<void> {
     const { error } = await supabase
       .from("projects")
       .update({ source_type: input.sourceType, source_url: input.sourceUrl || null })
       .eq("id", projectId);
-    if (!error) return null;
-    return NextResponse.json(
-      { error: error.message || "Could not save import source." },
-      { status: rpcStatus(error) },
-    );
+    if (error) throw new Error(error.message || "Could not save import source.");
+  }
+
+  // Everything after the commit is best effort. Reporting a failure here would
+  // make the client retry with a stale base revision and hit the CAS guard,
+  // even though the document was already committed successfully.
+  async function completeImport(
+    projectId: string,
+    document: ThemeDocument,
+    folderId: string | null,
+    eventType: string,
+    summary: string,
+  ): Promise<string | undefined> {
+    try {
+      await setSourceMetadata(projectId);
+      await syncProjectObservations(projectId, document);
+      await logActivity({ actorId, projectId, folderId, eventType, summary });
+      return undefined;
+    } catch (error) {
+      console.error("Import post-commit work failed", error);
+      return "Import saved, but some follow-up details could not be updated.";
+    }
   }
 
   if (input.mode === "create") {
@@ -75,21 +93,17 @@ export async function POST(request: Request) {
       );
     }
 
-    const metadataError = await setSourceMetadata(projectId);
-    if (metadataError) return metadataError;
-
-    await syncProjectObservations(projectId, input.document as ThemeDocument);
-    await logActivity({
-      actorId: user.id,
+    const warning = await completeImport(
       projectId,
-      folderId: input.folderId ?? null,
-      eventType: "theme_json_imported",
-      summary: `Imported theme.json as ${input.name}`,
-    });
+      input.document as ThemeDocument,
+      input.folderId ?? null,
+      "theme_json_imported",
+      `Imported theme.json as ${input.name}`,
+    );
 
     revalidatePath("/projects");
     revalidatePath("/dashboard");
-    return NextResponse.json({ projectId });
+    return NextResponse.json({ projectId, warning });
   }
 
   if (!input.projectId) {
@@ -131,18 +145,15 @@ export async function POST(request: Request) {
   }
   void revisionId;
 
-  const metadataError = await setSourceMetadata(input.projectId);
-  if (metadataError) return metadataError;
-
-  await syncProjectObservations(input.projectId, input.document as ThemeDocument);
-  await logActivity({
-    actorId: user.id,
-    projectId: input.projectId,
-    eventType: input.mode === "merge" ? "theme_json_merged" : "theme_json_replaced",
-    summary: `Imported theme.json (${input.mode})`,
-  });
+  const warning = await completeImport(
+    input.projectId,
+    input.document as ThemeDocument,
+    null,
+    input.mode === "merge" ? "theme_json_merged" : "theme_json_replaced",
+    `Imported theme.json (${input.mode})`,
+  );
 
   revalidatePath("/projects");
   revalidatePath(`/projects/${input.projectId}`);
-  return NextResponse.json({ projectId: input.projectId });
+  return NextResponse.json({ projectId: input.projectId, warning });
 }

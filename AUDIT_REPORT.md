@@ -569,3 +569,31 @@ Remaining verification work:
 3. Deployed-serverless-runtime confirmation of the already-passing local SSRF matrix (DNS rebinding and IPv6 forms remain covered only by unit tests).
 4. Account-deletion saga against a real Auth instance, including failed-Auth compensation.
 5. Re-run the audit checklist against PRD v1.4 and update this verdict with the resulting evidence.
+
+---
+
+## N. Autonomous remediation pass (09 December 2026)
+
+**Scope:** local code, configuration and tests only. No hosted writes, no E2E run, no `test:rls:remote` run. Typecheck, lint, build and all 83 unit tests pass.
+
+### N.1 Fixed in this pass
+
+- **SSRF hex bypass:** `src/lib/server/url-fetch.ts` now expands IPv6 to eight groups and decodes mapped, compatible, 6to4 and Teredo forms before applying the private-range check; unparseable IPv6 fails closed. Six new regression cases in `tests/unit/url-fetch.test.ts`.
+- **Post-commit false failures:** save, restore and import handlers no longer report failure (or trigger a CAS-blocked retry) when observation sync, source metadata or activity logging fails after the RPC commits. They return the committed revision plus a warning.
+- **Silent rename failure:** `renameProject` asserts an affected row count so RLS-dropped updates no longer report success.
+- **Stale admin authorization:** admin actions and workspace purge re-read `is_admin` instead of trusting the five-minute private cache.
+- **Admin write reliability:** all service-role aliases, canonical renames and audit inserts in `src/lib/actions/admin.ts` now check database errors before changing review status.
+- **Library search injection:** `.or()` filter values are escaped and query length is capped.
+- **Folder move confirmation:** a new client form sends `boundaryConfirmed`, so moving into a shared folder no longer always fails. The Workspace breadcrumb now points to `/projects`.
+- **Auth deep links:** login and registration honor a validated local `next` path.
+- **UX/reliability:** import and revision restore have catch blocks and busy states; error boundaries and a custom 404 were added; settings reset now persists and system theme changes are observed; creation forms show pending state; JSON palette export is exposed; dead placeholder component removed; mojibake corrected.
+- **Script safety:** mutating demo/RLS scripts require `DEMO_PROJECT_REF` and an explicit `ALLOW_DESTRUCTIVE_WRITES=1`, so a production `.env.local` cannot be used accidentally. CI now fails when E2E secrets are missing on non-fork events, provisions the test account, and targets the remote project with `--remote=<ref>`.
+- **Dependencies:** `undici` is now declared directly, the Node engine floor matches it, and unused packages were removed.
+
+### N.2 Remaining work (not changed here)
+
+- The account-deletion cascade still needs the transactional ownership-transfer/soft-delete RPC plus real-Auth compensation testing (AUD-003).
+- Direct PostgREST `UPDATE`/`DELETE` on `projects` still bypasses the write RPCs; closing it needs a migration verified against a disposable stack.
+- Folder-move authorization in the database, `deletion_pending_at` enforcement, deletion-saga state guards, duplicate-project boundary consent, and move CAS need migration work and full-stack tests.
+- The new `20261212000000_audit_hardening.sql` migration is local only; it has not been pushed to the hosted project.
+- PostgREST role-JWT suite, isolated browser E2E and deployed-runtime SSRF verification remain outstanding from §M.2.

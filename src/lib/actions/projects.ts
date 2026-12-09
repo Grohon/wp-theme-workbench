@@ -70,12 +70,18 @@ export async function renameProject(formData: FormData): Promise<void> {
   if (!projectId || !name) throw new Error("Project and name are required.");
   const user = await requireUser();
   const supabase = await createClient();
-  const { error } = await supabase
+  // PostgREST silently returns zero rows when RLS rejects an update, so assert
+  // the row count instead of treating an empty result as success.
+  const { data, error } = await supabase
     .from("projects")
     .update({ name, updated_by: user.id })
     .eq("id", projectId)
-    .is("deleted_at", null);
+    .is("deleted_at", null)
+    .select("id");
   if (error) throw new Error(error.message);
+  if (!data?.length) {
+    throw new Error("You do not have permission to rename this project, or it is in Trash.");
+  }
   await logActivity({
     actorId: user.id,
     projectId,

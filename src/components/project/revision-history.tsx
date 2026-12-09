@@ -27,6 +27,7 @@ export function RevisionHistory({
   const [revisions, setRevisions] = useState<Revision[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [compared, setCompared] = useState<{ id: string; diff: DiffEntry[] } | null>(null);
+  const [busy, setBusy] = useState(false);
 
   useEffect(() => {
     void fetch(`/api/projects/${projectId}/revisions`)
@@ -44,28 +45,38 @@ export function RevisionHistory({
   }
 
   async function restore(revisionId: string) {
-    const response = await fetch(`/api/projects/${projectId}/revisions`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ revisionId, baseRevisionId }),
-    });
-    const payload = (await response.json()) as {
-      document?: ThemeDocument;
-      revisionId?: string;
-      error?: string;
-    };
-    if (!response.ok || !payload.document || !payload.revisionId) {
-      setError(payload.error ?? "Restore failed.");
-      return;
+    setBusy(true);
+    setError(null);
+    try {
+      const response = await fetch(`/api/projects/${projectId}/revisions`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ revisionId, baseRevisionId }),
+      });
+      const payload = (await response.json().catch(() => null)) as {
+        document?: ThemeDocument;
+        revisionId?: string;
+        error?: string;
+        warning?: string;
+      } | null;
+      if (!payload || !response.ok || !payload.document || !payload.revisionId) {
+        setError(payload?.error ?? "Restore failed.");
+        return;
+      }
+      onRestored(payload.document, payload.revisionId);
+      if (payload.warning) setError(payload.warning);
+    } catch {
+      setError("Restore request failed. Check your connection and try again.");
+    } finally {
+      setBusy(false);
     }
-    onRestored(payload.document, payload.revisionId);
   }
 
   return (
     <details className="rounded-lg border">
       <summary className="cursor-pointer px-4 py-3 text-sm font-medium">Revision history</summary>
       <div className="space-y-2 border-t px-4 py-4">
-        {error ? <p className="text-sm text-destructive">{error}</p> : null}
+        {error ? <p role="alert" className="text-sm text-destructive">{error}</p> : null}
         {revisions.map((revision) => (
           <div key={revision.id} className="flex flex-wrap items-center justify-between gap-3 rounded-md border px-3 py-2 text-sm">
             <div>
@@ -75,10 +86,16 @@ export function RevisionHistory({
               </p>
             </div>
             <div className="flex gap-2">
-              <Button type="button" size="sm" variant="outline" onClick={() => compare(revision)}>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                disabled={busy}
+                onClick={() => compare(revision)}
+              >
                 Compare
               </Button>
-              <Button type="button" size="sm" onClick={() => void restore(revision.id)}>
+              <Button type="button" size="sm" disabled={busy} onClick={() => void restore(revision.id)}>
                 Restore
               </Button>
             </div>

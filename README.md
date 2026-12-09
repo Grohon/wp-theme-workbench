@@ -27,7 +27,7 @@ Deploys to Vercel or any Node.js host. `vercel.json` contains deployment setting
    - Redirect URLs: `http://localhost:3000/**` (add production URL when deployed)
 5. Configure SMTP under Authentication -> SMTP Settings if invite emails must be delivered.
 6. Apply migrations (choose one):
-   - CLI: `npm run db:link otshpsutktbrqvsyceud`, set `SUPABASE_ACCESS_TOKEN` and `SUPABASE_DB_PASSWORD` in `.env.local`, then `npm run db:push`. The script targets the linked hosted project with `--remote`.
+   - CLI: `npm run db:link <YOUR_PROJECT_REF>`, set `SUPABASE_ACCESS_TOKEN` and `SUPABASE_DB_PASSWORD` in `.env.local`, then `npm run db:push`. The script targets the linked hosted project with `--remote`.
    - SQL Editor: paste `supabase/migrations/*.sql` in filename order and run.
 7. Verify in Table Editor that tables exist and RLS is enabled. The `avatars` storage bucket is created by the migration.
 
@@ -63,6 +63,28 @@ npm run test:rls:remote
 ```
 
 `test:rls:remote` verifies RLS directly against a Supabase database without Docker. It creates fixtures in a transaction and rolls them back. Point it only at a dedicated disposable test project via `.env.local`; never run it against production. Certificate verification must stay enabled — do not set `NODE_TLS_REJECT_UNAUTHORIZED=0`. If TLS fails, fix the CA/proxy configuration instead.
+
+Node.js does not include Supabase's private database root CA in its default trust store, so direct `pg` connections can fail with `self-signed certificate in certificate chain` even though the chain is valid (`Supabase Root 2021 CA` → `Supabase Intermediate 2021 CA` → `*.pooler.supabase.com`). Download the root certificate from Supabase Dashboard → Database settings → SSL → Download Certificate, save it as a PEM file outside the repository, and set `NODE_EXTRA_CA_CERTS` to that file before running database scripts:
+
+```bash
+export NODE_EXTRA_CA_CERTS=/path/to/supabase-root.crt
+```
+
+```powershell
+$env:NODE_EXTRA_CA_CERTS = 'C:\path\to\supabase-root.crt'
+```
+
+Keep `rejectUnauthorized: true` (or `sslmode=verify-full`) in the client. Disabling TLS verification is not an acceptable workaround.
+
+## E2E and demo scripts
+
+The Playwright suite and the demo/RLS scripts write to Supabase. Point `.env.local` at a dedicated **disposable** project and set:
+
+- `DEMO_PROJECT_REF` — the exact project ref that mutating scripts may target.
+- `ALLOW_DESTRUCTIVE_WRITES=1` — explicit opt-in for `create-demo-login.mjs` and `seed-demo-learning.mjs`.
+- `E2E_EMAIL` / `E2E_PASSWORD` — credentials for the seeded test user, or the one-time password printed by `create-demo-login.mjs`.
+
+Every mutating script calls `scripts/guard-writes.mjs` and refuses to run unless the project ref in `NEXT_PUBLIC_SUPABASE_URL` matches `DEMO_PROJECT_REF`. This prevents an `.env.local` that points at production from being used by the demo seeders by mistake. CI performs the same check before its isolated E2E job.
 
 ## Layout
 

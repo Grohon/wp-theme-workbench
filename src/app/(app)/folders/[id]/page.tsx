@@ -1,4 +1,5 @@
 import { SubmitButton } from "@/components/ui/submit-button";
+import { FolderMoveForm } from "@/components/app/folder-move-form";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { createProject } from "@/lib/actions/projects";
@@ -6,7 +7,6 @@ import {
   createFolder,
   deleteFolder,
   inviteFolderMember,
-  moveFolder,
   renameFolder,
 } from "@/lib/actions/folders";
 import { getFolderDetail } from "@/lib/data/folder-detail";
@@ -33,12 +33,19 @@ export default async function FolderDetailPage({ params }: { params: Promise<{ i
   const data = await getFolderDetail(id);
   const user = await requireUser();
   const navigation = await getNavigationData(user);
-  const folderOptions = [...flattenFolderTree(navigation.workspaceFolders), ...flattenFolderTree(navigation.sharedFolders)];
+  const sharedFolderIds = new Set(flattenFolderTree(navigation.sharedFolders).map((folder) => folder.id));
+  const folderOptions = [
+    ...flattenFolderTree(navigation.workspaceFolders).map((folder) => ({
+      ...folder,
+      shared: sharedFolderIds.has(folder.id),
+    })),
+    ...flattenFolderTree(navigation.sharedFolders).map((folder) => ({ ...folder, shared: true })),
+  ];
 
   return (
     <div className="mx-auto w-full max-w-5xl space-y-6">
       <nav className="flex flex-wrap items-center gap-1 text-sm text-muted-foreground">
-        <Link href="/" className="hover:text-foreground">Workspace</Link>
+        <Link href="/projects" className="hover:text-foreground">Workspace</Link>
         {data.breadcrumbs.map((crumb) => (
           <span key={crumb.id} className="flex items-center gap-1">
             <span>/</span>
@@ -173,19 +180,11 @@ export default async function FolderDetailPage({ params }: { params: Promise<{ i
                 <SubmitButton type="submit">Save</SubmitButton>
               </div>
             </form>
-            <form action={moveFolder} className="space-y-2">
-              <input type="hidden" name="folderId" value={data.folder.id} />
-              <Label htmlFor="folder-parent">Move to</Label>
-              <NativeSelect id="folder-parent" name="parentId" defaultValue={data.folder.parentId ?? ""}>
-                <option value="">Workspace root</option>
-                {folderOptions
-                  .filter((folder) => folder.id !== data.folder.id)
-                  .map((folder) => (
-                    <option key={folder.id} value={folder.id}>{folder.label}</option>
-                  ))}
-              </NativeSelect>
-              <SubmitButton type="submit" size="sm">Move folder</SubmitButton>
-            </form>
+            <FolderMoveForm
+              folderId={data.folder.id}
+              currentParentId={data.folder.parentId}
+              options={folderOptions.filter((folder) => folder.id !== data.folder.id)}
+            />
             <form action={deleteFolder} className="space-y-2 sm:col-span-2">
               <input type="hidden" name="folderId" value={data.folder.id} />
               <Label htmlFor="folder-delete">Delete folder</Label>

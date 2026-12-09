@@ -64,10 +64,14 @@ export function ImportForm({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(await buildRequest()),
       });
-      const payload = (await response.json()) as Preview & {
+      const payload = (await response.json().catch(() => null)) as (Preview & {
         error?: string;
         parseError?: { message: string; line: number; column: number };
-      };
+      }) | null;
+      if (!payload) {
+        setError("The preview service returned an unexpected response.");
+        return;
+      }
       if (!response.ok) {
         setError(payload.error ?? (payload.parseError ? `Invalid JSON at line ${payload.parseError.line}` : "Preview failed."));
         return;
@@ -77,6 +81,8 @@ export function ImportForm({
         const title = payload.document.title;
         setName(typeof title === "string" ? title : fileName.replace(/\.json$/i, ""));
       }
+    } catch {
+      setError("The preview request failed. Check your connection and try again.");
     } finally {
       setBusy(false);
     }
@@ -103,12 +109,21 @@ export function ImportForm({
           sourceUrl: source === "url" ? url : null,
         }),
       });
-      const payload = (await response.json()) as { projectId?: string; error?: string };
+      const payload = (await response.json().catch(() => null)) as {
+        projectId?: string;
+        error?: string;
+      } | null;
+      if (!payload) {
+        setError("The import service returned an unexpected response.");
+        return;
+      }
       if (!response.ok || !payload.projectId) {
         setError(payload.error ?? "Import failed.");
         return;
       }
       router.push(`/projects/${payload.projectId}`);
+    } catch {
+      setError("The import request failed. Check your connection and try again.");
     } finally {
       setBusy(false);
     }
@@ -225,7 +240,7 @@ export function ImportForm({
         </CardContent>
       </Card>
 
-      {error ? <p className="text-sm text-destructive">{error}</p> : null}
+      {error ? <p role="alert" className="text-sm text-destructive">{error}</p> : null}
 
       {preview ? (
         <>

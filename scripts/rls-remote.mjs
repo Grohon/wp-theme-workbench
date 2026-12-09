@@ -4,6 +4,7 @@
 
 import { config } from "dotenv";
 import pg from "pg";
+import { assertAllowedProject } from "./guard-writes.mjs";
 
 config({ path: ".env.local" });
 
@@ -17,7 +18,7 @@ if (!url || !password || !accessToken) {
   );
 }
 
-const projectRef = new URL(url).hostname.split(".")[0];
+const projectRef = assertAllowedProject(url);
 const projectResponse = await fetch(
   `https://api.supabase.com/v1/projects/${projectRef}`,
   { headers: { Authorization: `Bearer ${accessToken}` } },

@@ -239,7 +239,7 @@ export function ColorsTab({ document, update }: { document: ThemeDocument; updat
           <Button type="button" variant="outline" size="sm" onClick={() => void copyPalette()}>
             Copy palette JSON
           </Button>
-          {(["css", "scss", "tailwind", "csv"] as ExportFormat[]).map((format) => (
+          {(["css", "scss", "tailwind", "csv", "json"] as ExportFormat[]).map((format) => (
             <Button key={format} type="button" variant="ghost" size="sm" onClick={() => downloadExport(format)}>
               Export {format === "tailwind" ? "Tailwind" : format.toUpperCase()}
             </Button>

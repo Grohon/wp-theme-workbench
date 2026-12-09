@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { requireUser } from "@/lib/auth";
+import { requireAdmin, requireUser } from "@/lib/auth";
 import { logActivity } from "@/lib/server/activity";
 import { syncProjectObservations } from "@/lib/server/learning";
 import type { ThemeDocument } from "@/lib/domain/theme-json";
@@ -76,8 +76,7 @@ export async function restoreFolder(formData: FormData): Promise<void> {
 
 export async function purgeDeletedWorkspace(_formData: FormData): Promise<void> {
   void _formData;
-  const user = await requireUser();
-  if (!user.isAdmin) throw new Error("Administrator access required.");
+  await requireAdmin();
   const service = createServiceClient();
   const { error } = await service.rpc("purge_deleted_workspace");
   if (error) throw new Error(error.message);

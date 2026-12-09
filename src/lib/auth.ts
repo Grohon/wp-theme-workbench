@@ -50,3 +50,23 @@ export async function requireUser(): Promise<AppUser> {
   if (!user) redirect("/login");
   return user;
 }
+
+/**
+ * Admin checks must not rely on the five-minute private cache: a demotion has
+ * to take effect on the next action, including irreversible purge operations.
+ */
+export async function requireAdmin(): Promise<AppUser> {
+  const user = await requireUser();
+  const supabase = await createClient();
+  const {
+    data: { user: authUser },
+  } = await supabase.auth.getUser();
+  if (!authUser) redirect("/login");
+  const { data: profile } = await supabase
+    .from("profiles")
+    .select("is_admin")
+    .eq("id", authUser.id)
+    .maybeSingle();
+  if (!profile?.is_admin) throw new Error("Administrator access required.");
+  return { ...user, isAdmin: true };
+}

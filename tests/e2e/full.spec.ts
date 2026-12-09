@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { e2eCredentials } from "./credentials";
 
-const suffix = Date.now().toString().slice(-6);
+const suffix = crypto.randomUUID().slice(0, 8);
 
 test.describe.configure({ mode: "serial" });
 test.setTimeout(180_000);
