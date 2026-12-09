@@ -1,5 +1,7 @@
+import { Suspense } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
+import { CardSkeleton } from "@/components/app/card-skeleton";
 import { cacheLife } from "next/cache";
 import { notFound } from "next/navigation";
 import { requireUser } from "@/lib/auth";
@@ -23,11 +25,7 @@ async function getCanonicalColor(hex: string) {
   return data;
 }
 
-export default async function ColorDetailPage({
-  params,
-}: {
-  params: Promise<{ hex: string }>;
-}) {
+async function ColorDetail({ params }: { params: Promise<{ hex: string }> }) {
   const { hex } = await params;
   const normalized = decodeURIComponent(hex).toUpperCase();
   const color = await getCanonicalColor(normalized);
@@ -55,5 +53,17 @@ export default async function ColorDetailPage({
         </CardContent>
       </Card>
     </div>
+  );
+}
+
+export default function ColorDetailPage({
+  params,
+}: {
+  params: Promise<{ hex: string }>;
+}) {
+  return (
+    <Suspense fallback={<CardSkeleton />}>
+      <ColorDetail params={params} />
+    </Suspense>
   );
 }

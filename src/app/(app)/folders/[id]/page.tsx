@@ -1,5 +1,7 @@
+import { Suspense } from "react";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { FolderMoveForm } from "@/components/app/folder-move-form";
+import { CardSkeleton } from "@/components/app/card-skeleton";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { createProject } from "@/lib/actions/projects";
@@ -28,7 +30,7 @@ function formatDate(value: string) {
   });
 }
 
-export default async function FolderDetailPage({ params }: { params: Promise<{ id: string }> }) {
+async function FolderDetail({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const data = await getFolderDetail(id);
   const user = await requireUser();
@@ -229,5 +231,24 @@ export default async function FolderDetailPage({ params }: { params: Promise<{ i
         </Card>
       ) : null}
     </div>
+  );
+}
+
+export default function FolderDetailPage({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}) {
+  return (
+    <Suspense
+      fallback={
+        <div className="mx-auto w-full max-w-5xl space-y-6">
+          <CardSkeleton />
+          <CardSkeleton />
+        </div>
+      }
+    >
+      <FolderDetail params={params} />
+    </Suspense>
   );
 }
